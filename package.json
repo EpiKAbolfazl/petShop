@@ -1,0 +1,41 @@
+{
+  "name": "petshop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "app/backend",
+    "app/frontend",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=26.0.0 <27"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others --names backend,frontend \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm run dev --workspace @petshop/backend",
+    "dev:frontend": "npm run dev --workspace @petshop/frontend",
+    "build": "npm run build --workspace @petshop/backend && npm run build --workspace @petshop/frontend",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p e2e/tsconfig.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --config vitest.config.ts",
+    "test:integration": "node --env-file-if-exists=app/backend/.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
+    "db:migrate": "npm run db:migrate --workspace @petshop/backend",
+    "db:seed": "npm run db:seed --workspace @petshop/backend",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "1.66.0",
+    "@types/node": "^26.0.0",
+    "concurrently": "^9.0.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^4.0.0"
+  }
+}

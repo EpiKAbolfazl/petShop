@@ -1,0 +1,35 @@
+'use client';
+
+import Image from 'next/image';
+import { useState } from 'react';
+import { StorefrontIcon } from './storefront-icon';
+
+export function ProductImage({
+  src,
+  alt,
+  sizes,
+  isEager = false,
+}: {
+  src: string | null;
+  alt: string;
+  sizes: string;
+  isEager?: boolean;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || failedSrc === src) {
+    return (
+      <StorefrontIcon name="spark" className="storefront-image-placeholder" />
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={sizes}
+      loading={isEager ? 'eager' : undefined}
+      onError={() => setFailedSrc(src)}
+    />
+  );
+}

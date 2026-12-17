@@ -1,0 +1,35 @@
+'use client';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { ApiError } from '../lib/api/client';
+
+function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        retry(failureCount, error) {
+          if (
+            error instanceof ApiError &&
+            error.status !== null &&
+            error.status < 500
+          )
+            return false;
+          return failureCount < 2;
+        },
+      },
+    },
+  });
+}
+
+let browserClient: QueryClient | undefined;
+
+export function QueryProvider({ children }: { children: ReactNode }) {
+  const client =
+    typeof window === 'undefined'
+      ? createQueryClient()
+      : (browserClient ??= createQueryClient());
+
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}

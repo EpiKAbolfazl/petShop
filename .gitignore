@@ -1,0 +1,16 @@
+node_modules/
+.npm-cache/
+.next/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+uploads/
+*.sql.dump
+*.dump
+.DS_Store

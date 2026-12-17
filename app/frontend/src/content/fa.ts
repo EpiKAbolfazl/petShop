@@ -1,0 +1,412 @@
+export const storefrontCopy = {
+  title: 'پت‌شاپ',
+  description: 'فروشگاه محصولات حیوانات خانگی',
+  home: 'صفحهٔ اصلی',
+  products: 'محصولات',
+  signIn: 'ورود به حساب',
+  account: 'حساب کاربری',
+} as const;
+
+export const authCopy = {
+  login: {
+    title: 'ورود به حساب',
+    description: 'با شماره موبایل، ایمیل یا نام کاربری وارد شوید.',
+    submit: 'ورود',
+  },
+  register: {
+    title: 'ساخت حساب کاربری',
+    description: 'پس از ثبت‌نام، شماره موبایل خود را با کد پیامکی تأیید کنید.',
+    submit: 'ثبت‌نام',
+  },
+  verify: {
+    title: 'تأیید شماره موبایل',
+    description: 'شماره موبایلی را که با آن ثبت‌نام کرده‌اید وارد کنید.',
+    submit: 'تأیید شماره',
+  },
+  recover: {
+    title: 'بازیابی رمز عبور',
+    description: 'شماره موبایل خود را برای دریافت کد بازیابی وارد کنید.',
+    submit: 'دریافت کد بازیابی',
+  },
+  reset: {
+    title: 'تعیین رمز عبور جدید',
+    submit: 'ذخیرهٔ رمز جدید',
+  },
+  identifier: 'شماره موبایل، ایمیل یا نام کاربری',
+  mobile: 'شماره موبایل',
+  mobileHint: 'با ۰۹ شروع کنید یا شماره را با پیش‌شمارهٔ ‎+۹۸ وارد کنید.',
+  email: 'ایمیل (اختیاری)',
+  username: 'نام کاربری (اختیاری)',
+  password: 'رمز عبور',
+  newPassword: 'رمز عبور جدید',
+  confirmation: 'تکرار رمز عبور',
+  passwordHint: '۱۲ تا ۱۲۸ نویسه، شامل حداقل یک حرف و یک رقم انگلیسی.',
+  show: 'نمایش',
+  hide: 'پنهان‌کردن',
+  showField: (label: string) => `نمایش ${label}`,
+  hideField: (label: string) => `پنهان‌کردن ${label}`,
+  sendCode: 'دریافت کد تأیید',
+  existingCode: 'کد تأیید را دارم',
+  changeMobile: 'تغییر شماره موبایل',
+  code: 'کد پیامکی',
+  codeHint: 'کد شش‌رقمی را وارد یا جای‌گذاری کنید.',
+  resend: 'ارسال دوبارهٔ کد',
+  resendIn: (time: string) => `ارسال دوباره تا ${time}`,
+  expiresIn: (time: string) => `اعتبار کد تا ${time}`,
+  expired: 'زمان اعتبار کد تمام شد. برای ادامه کد جدید بگیرید.',
+  codeSent: 'در صورت امکان، کد تأیید به این شماره پیامک می‌شود.',
+  recoverySent:
+    'اگر حساب فعالی با این شمارهٔ تأییدشده وجود داشته باشد، کد بازیابی پیامک می‌شود.',
+  verified: 'شماره موبایل شما تأیید شد. می‌توانید وارد حساب شوید.',
+  resetComplete: 'رمز عبور تغییر کرد. با رمز جدید وارد حساب شوید.',
+  forgotPassword: 'رمز عبور را فراموش کرده‌اید؟',
+  pending: 'در حال ارسال…',
+  continueVerification: 'رفتن به تأیید شماره موبایل',
+  account: {
+    title: 'حساب کاربری',
+    signedIn: 'وارد حساب کاربری شده‌اید.',
+    admin: 'حساب مدیریت',
+    signOut: 'خروج از حساب',
+    signingOut: 'در حال خروج…',
+    checking: 'در حال بررسی ورود…',
+  },
+  errors: {
+    generic: 'انجام درخواست ممکن نشد. دوباره تلاش کنید.',
+    network: 'ارتباط با فروشگاه برقرار نشد. دوباره تلاش کنید.',
+    identifier: 'شماره موبایل، ایمیل یا نام کاربری معتبری وارد کنید.',
+    mobile: 'شماره موبایل ایرانی معتبری وارد کنید.',
+    email: 'ایمیل معتبری وارد کنید.',
+    username:
+      'نام کاربری باید ۳ تا ۶۴ نویسه از حروف انگلیسی، اعداد، نقطه، خط تیره یا زیرخط باشد.',
+    password: 'رمز عبور را بررسی کنید و دوباره وارد کنید.',
+    passwordPolicy:
+      'رمز باید شامل حرف و رقم انگلیسی باشد. از رمزهای رایج یا اطلاعات حساب در آن استفاده نکنید.',
+    passwordConfirmation: 'تکرار رمز با رمز عبور یکسان نیست.',
+    code: 'کد باید شش رقم داشته باشد.',
+    duplicate: 'این مقدار قبلاً ثبت شده است.',
+    credentials: 'شناسه یا رمز عبور درست نیست.',
+    unverified: 'برای ورود، ابتدا شماره موبایل خود را تأیید کنید.',
+    suspended: 'دسترسی این حساب موقتاً محدود شده است.',
+    invalidCode:
+      'کد درست نیست یا اعتبار آن تمام شده است. دوباره امتحان کنید یا کد جدید بگیرید.',
+    throttled: 'تعداد تلاش‌ها بیش از حد مجاز است. کمی بعد دوباره امتحان کنید.',
+    throttledFor: (time: string) =>
+      `تعداد تلاش‌ها بیش از حد مجاز است. تا ${time} صبر کنید.`,
+    smsUnavailable:
+      'ارسال پیامک انجام نشد. از صفحهٔ تأیید شماره دوباره تلاش کنید.',
+  },
+} as const;
+
+export const customerCopy = {
+  navigation: 'منوی حساب کاربری',
+  save: 'ذخیرهٔ تغییرات',
+  saving: 'در حال ذخیره…',
+  backToList: 'بازگشت به فهرست',
+  profile: {
+    title: 'پروفایل',
+    description:
+      'اطلاعات ورود و تماس حساب کاربری‌تان را اینجا ببینید و ویرایش کنید.',
+    mobileVerified: 'شماره موبایل تأیید شده است',
+    mobileUnverified: 'شماره موبایل تأیید نشده است',
+    saved: 'اطلاعات حساب ذخیره شد.',
+  },
+  addresses: {
+    title: 'آدرس‌ها',
+    description:
+      'آدرس‌هایی را که برای تحویل سفارش استفاده می‌کنید مدیریت کنید.',
+    empty: 'هنوز آدرسی ثبت نکرده‌اید.',
+    add: 'افزودن آدرس',
+    edit: 'ویرایش آدرس',
+    delete: 'حذف آدرس',
+    deleteConfirm: (name: string) => `آدرس «${name}» حذف شود؟`,
+    deleting: 'در حال حذف…',
+    saved: 'آدرس ذخیره شد.',
+    deleted: 'آدرس حذف شد.',
+    defaultChanged: 'آدرس پیش‌فرض به‌روز شد.',
+    default: 'پیش‌فرض',
+    makeDefault: 'انتخاب به‌عنوان پیش‌فرض',
+    recipientName: 'نام گیرنده',
+    mobile: 'شماره موبایل گیرنده',
+    province: 'استان',
+    city: 'شهر',
+    postalAddress: 'نشانی پستی',
+    postalCode: 'کد پستی',
+    postalCodeHint: 'کد پستی ده‌رقمی را وارد کنید.',
+    label: 'عنوان آدرس (اختیاری)',
+  },
+  favorites: {
+    title: 'علاقه‌مندی‌ها',
+    empty: 'هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید.',
+    unavailable: 'این محصول در دسترس نیست.',
+    remove: 'حذف از علاقه‌مندی‌ها',
+    added: 'محصول به علاقه‌مندی‌ها اضافه شد.',
+    removed: 'محصول از علاقه‌مندی‌ها حذف شد.',
+  },
+  errors: {
+    conflict: 'این ایمیل یا نام کاربری قبلاً ثبت شده است.',
+    invalid: 'لطفاً اطلاعات واردشده را بررسی کنید.',
+    invalidField: 'مقدار این فیلد را بررسی کنید.',
+    addressMissing: 'این آدرس دیگر در دسترس نیست.',
+  },
+} as const;
+
+export const uiCopy = {
+  close: 'بستن',
+  required: 'ضروری',
+  notifications: 'اعلان‌ها',
+  dismissNotification: 'بستن اعلان',
+  pagination: 'صفحه‌بندی',
+  previousPage: 'قبلی',
+  nextPage: 'بعدی',
+  page: (number: string) => `صفحهٔ ${number}`,
+} as const;
+
+export const feedbackCopy = {
+  loading: 'در حال بارگذاری…',
+  forbidden: {
+    title: 'دسترسی به این صفحه محدود است',
+    description: 'برای مشاهدهٔ این صفحه به دسترسی مناسب نیاز دارید.',
+  },
+  notFound: {
+    title: 'این صفحه را پیدا نکردیم',
+    description:
+      'رد پای دوست کوچکتان را در صفحهٔ اصلی یا بخش محصولات دنبال کنید.',
+  },
+  error: {
+    title: 'مشکلی پیش آمد',
+    description: 'متأسفیم که صفحه بارگذاری نشد. دوباره تلاش کنید.',
+    retry: 'تلاش دوباره',
+    requestId: 'شناسهٔ درخواست',
+    reference: 'کد پیگیری',
+  },
+} as const;
+
+export const homeCopy = {
+  skipNavigation: 'رفتن به محتوای اصلی',
+  primaryNavigation: 'منوی اصلی',
+  mobileNavigation: 'منوی فروشگاه',
+  search: 'جست‌وجوی محصول',
+  searchSubmit: 'جست‌وجو',
+  cart: 'سبد خرید',
+  cartCount: (count: string) => `سبد خرید، ${count} کالا`,
+  cartEmpty: 'سبد خرید شما خالی است.',
+  cartSignIn: 'برای خرید وارد حساب کاربری خود شوید.',
+  home: 'خانه',
+  hero: ['از غذا تا بازی،', 'برای رفیق کوچکت'],
+  heroImage: 'یک توله‌سگ و یک بچه‌گربه کنار هم',
+  viewProducts: 'مشاهده محصولات',
+  viewAll: 'مشاهده همه',
+  offers: 'تخفیف‌های ویژه',
+  categories: 'دسته‌بندی بر اساس حیوان خانگی',
+  popular: 'محصولات پرطرفدار',
+  previousProducts: 'محصولات قبلی',
+  nextProducts: 'محصولات بعدی',
+  food: 'غذای حیوانات',
+  accessories: 'لوازم جانبی حیوانات',
+  care: 'بهداشت و درمان',
+  apparel: 'لباس و قلاده',
+  guide: 'راهنمای خرید',
+  services: 'همراه شما برای مراقبت از پت‌تان',
+  serviceTiles: {
+    delivery: {
+      title: 'ارسال در کمتر از ۲۴ ساعت',
+      description: 'سفارش سریع، تحویل سریع‌تر',
+    },
+    support: {
+      title: 'پشتیبانی ۲۴/۷',
+      description: 'همیشه در کنار شما',
+    },
+    shopping: {
+      title: 'تمام نیازهای پت شما، یک‌جا',
+      description: 'از غذا تا لوازم نگهداری',
+    },
+    food: {
+      title: 'غذا و تشویقی با بهترین کیفیت',
+      description: 'انتخابی سالم و مطمئن برای دوست دلبندتان',
+    },
+  },
+  faq: 'سؤالات متداول',
+  faqItems: [
+    {
+      id: 'delivery',
+      title: 'سفارش من چه زمانی به دستم می‌رسد؟',
+      content:
+        'سفارش‌های تهران معمولاً تا ۴۸ ساعت به دست شما می‌رسند. تحویل سفارش در شهرهای دیگر ممکن است ۴ تا ۵ روز طول بکشد.',
+    },
+    {
+      id: 'guarantee',
+      title: 'آیا محصولات فروشگاه ضمانت دارند؟',
+      content: 'همهٔ محصولات تحت پوشش ضمانت مادام‌العمر فروشگاه هستند.',
+    },
+    {
+      id: 'returns',
+      title: 'آیا می‌توانم محصول را مرجوع کنم؟',
+      content:
+        'اگر از خریدتان رضایت ندارید، تا ۷۲ ساعت پس از تحویل با پشتیبانی تماس بگیرید و مطابق شرایط فروشگاه، درخواست مرجوعی و بازپرداخت کامل ثبت کنید.',
+    },
+  ],
+  footerNavigation: 'پیوندهای پایین صفحه',
+  categoryLinks: 'دسته‌بندی محصولات',
+  support: 'راهنمای مشتریان',
+  delivery: 'ارسال سفارش',
+  guarantee: 'ضمانت محصولات',
+  returns: 'شرایط بازگشت کالا',
+  rating: (value: string) => `امتیاز ${value} از ۵`,
+  toman: 'تومان',
+  preview: 'نمای سریع',
+  previewLabel: (name: string) => `مشاهدهٔ ${name}`,
+  quickPreview: 'نمای سریع محصول',
+  searchResults: (query: string) => `نتیجهٔ جست‌وجو برای «${query}»`,
+  emptyResults: 'محصولی با این مشخصات پیدا نشد.',
+  resetSearch: 'نمایش همهٔ محصولات',
+} as const;
+
+export const catalogCopy = {
+  filters: 'فیلتر محصولات',
+  category: 'دسته‌بندی',
+  allCategories: 'همهٔ دسته‌بندی‌ها',
+  availability: 'وضعیت موجودی',
+  allAvailability: 'همهٔ وضعیت‌ها',
+  inStock: 'موجود',
+  outOfStock: 'ناموجود',
+  minPrice: 'حداقل قیمت (تومان)',
+  maxPrice: 'حداکثر قیمت (تومان)',
+  minRating: 'حداقل امتیاز',
+  noRating: 'بدون امتیاز',
+  sort: 'مرتب‌سازی',
+  newest: 'جدیدترین',
+  priceAscending: 'کمترین قیمت',
+  priceDescending: 'بیشترین قیمت',
+  highestRated: 'بالاترین امتیاز',
+  applyFilters: 'اعمال فیلترها',
+  invalidFilters:
+    'مقادیر جست‌وجو یا فیلترها معتبر نیستند. آن‌ها را بررسی کنید و دوباره تلاش کنید.',
+  emptyShelf: 'در حال حاضر محصولی در این بخش وجود ندارد.',
+  emptyCategories: 'در حال حاضر دسته‌بندی فعالی وجود ندارد.',
+  emptyOffers: 'در حال حاضر تخفیف ویژه‌ای فعال نیست.',
+  featured: 'محصولات برگزیده',
+  lastPage: 'رفتن به آخرین صفحهٔ نتایج',
+} as const;
+
+export const productCopy = {
+  breadcrumb: 'مسیر صفحه',
+  description: 'توضیحات محصول',
+  noDescription: 'هنوز توضیحی برای این محصول ثبت نشده است.',
+  gallery: 'تصاویر محصول',
+  galleryImage: (number: string) => `تصویر ${number} محصول`,
+  noImage: 'تصویری برای این محصول در دسترس نیست.',
+  quantity: 'تعداد',
+  increaseQuantity: 'افزایش تعداد',
+  decreaseQuantity: 'کاهش تعداد',
+  addToCart: 'افزودن به سبد خرید',
+  favorite: 'افزودن به علاقه‌مندی‌ها',
+  reviews: 'امتیازها و دیدگاه‌ها',
+  ratingBreakdown: 'توزیع امتیازها',
+  ratingCount: (count: string) => `${count} امتیاز`,
+  ratingStars: (score: string) => `${score} ستاره`,
+  verifiedPurchase: 'خرید تأییدشده',
+  noComments: 'هنوز دیدگاهی برای این محصول منتشر نشده است.',
+  comments: 'دیدگاه‌ها',
+  related: 'محصولات مرتبط',
+  noRelated: 'محصول مرتبطی پیدا نشد.',
+  metadataDescription: (title: string, category: string) =>
+    `تصاویر، قیمت، موجودی و جزئیات «${title}» از دستهٔ «${category}» در پت‌شاپ.`,
+} as const;
+
+export const categoryCopy = {
+  children: 'زیردسته‌ها',
+  description: (name: string) =>
+    `محصولات دستهٔ «${name}» را در پت‌شاپ مرور کنید و قیمت، موجودی و امتیازشان را مقایسه کنید.`,
+  pageTitle: (name: string, number: string) => `${name}، صفحهٔ ${number}`,
+} as const;
+
+export const cartCopy = {
+  added: 'به سبد خرید اضافه شد.',
+  cannotBuy: 'این کالا اکنون قابل خرید نیست.',
+  view: 'مشاهدهٔ سبد خرید',
+  adding: 'در حال افزودن…',
+  customerOnly: 'خرید با حساب مشتری انجام می‌شود.',
+  subtotal: 'جمع کالاها',
+  lineTotal: 'جمع این کالا',
+  unitPrice: 'قیمت هر واحد',
+  continueShopping: 'ادامهٔ خرید',
+  checkout: 'ادامه و انتخاب نشانی',
+  remove: 'حذف',
+  removeItem: (title: string) => `حذف «${title}» از سبد خرید`,
+  clear: 'خالی کردن سبد',
+  clearConfirm: 'همهٔ کالاها از سبد خرید حذف شوند؟',
+  changed: 'سبد خرید به‌روز شد.',
+  unavailable: 'این کالا دیگر قابل خرید نیست. آن را از سبد حذف کنید.',
+  outOfStock: 'موجودی این کالا تمام شده است. آن را از سبد حذف کنید.',
+  stockConflict: (count: string) => `موجودی فعلی این کالا ${count} عدد است.`,
+  adjustStock: (count: string) => `کاهش تعداد به ${count}`,
+  limit: (count: string) => `حداکثر تعداد هر کالا در سبد ${count} عدد است.`,
+  blocked:
+    'برای ادامه، کالاهای ناموجود را حذف کنید یا تعدادشان را با موجودی هماهنگ کنید.',
+  priceNote: 'موجودی و قیمت هنگام ثبت سفارش دوباره بررسی می‌شوند.',
+} as const;
+
+export const checkoutCopy = {
+  title: 'ثبت سفارش',
+  address: 'نشانی تحویل',
+  addresses: 'مدیریت نشانی‌ها',
+  noAddress: 'برای ادامه، یک نشانی تحویل اضافه کنید.',
+  chooseAddress: 'یک نشانی تحویل انتخاب کنید.',
+  selectedAddress: 'نشانی انتخاب‌شده',
+  addressSaved: 'نشانی تحویل ذخیره و انتخاب شد.',
+  delivery: 'هزینهٔ ارسال',
+  discount: 'تخفیف',
+  total: 'مبلغ نهایی',
+  payment:
+    'در این مرحله پرداختی انجام نمی‌شود. مبلغ هنگام تحویل دریافت می‌شود.',
+  place: 'ثبت سفارش',
+  placing: 'در حال ثبت سفارش…',
+  back: 'بازگشت به سبد خرید',
+  retry: 'بررسی و تکمیل ثبت سفارش',
+  unresolved:
+    'نتیجهٔ ثبت سفارش هنوز مشخص نیست. برای دریافت نتیجه و جلوگیری از ثبت دوباره، همین درخواست را پیگیری کنید.',
+  resume:
+    'نتیجهٔ تلاش قبلی هنوز مشخص نیست. نشانی را بررسی کنید و برای ادامه همین سفارش، «ثبت سفارش» را بزنید.',
+  alreadyPlaced:
+    'با این درخواست قبلاً سفارشی ثبت شده است. جزئیات آن را در سفارش‌ها بررسی کنید.',
+  startNewOrder: 'شروع سفارش جدید',
+  cartChanged:
+    'سبد یا قیمت کالاها تغییر کرده است. مبلغ و کالاها را دوباره بررسی کنید.',
+  unavailable: 'برای ادامه، ابتدا موجودی کالاها را در سبد بررسی کنید.',
+  amountLimit:
+    'مبلغ سبد بیشتر از سقف ثبت یک سفارش است. تعداد کالاها را در سبد کم کنید.',
+} as const;
+
+export const orderCopy = {
+  title: 'سفارش‌ها',
+  empty: 'هنوز سفارشی ثبت نکرده‌اید.',
+  details: 'جزئیات سفارش',
+  view: (number: string) => `جزئیات سفارش ${number}`,
+  number: 'شماره سفارش',
+  copyNumber: 'کپی شماره سفارش',
+  numberCopied: 'شماره سفارش کپی شد.',
+  numberCopyError: 'کپی خودکار ممکن نشد. شماره سفارش را انتخاب و کپی کنید.',
+  createdAt: 'تاریخ ثبت',
+  status: 'وضعیت سفارش',
+  history: 'تاریخچهٔ وضعیت',
+  items: 'کالاهای سفارش',
+  confirmed: 'سفارش شما ثبت شد.',
+  confirmedNext:
+    'فروشگاه سفارش شما را بررسی می‌کند. وضعیت را در همین صفحه می‌توانید پیگیری کنید.',
+  notFound: 'این سفارش در دسترس نیست.',
+  cancel: 'لغو سفارش',
+  confirmCancel: 'این سفارش لغو شود؟ این کار قابل بازگشت نیست.',
+  cancelPending: 'در حال لغو سفارش…',
+  cancelled: 'سفارش لغو شد.',
+  cancellationUnavailable: 'در وضعیت فعلی سفارش امکان لغو وجود ندارد.',
+  statuses: {
+    pending_confirmation: 'در انتظار تأیید',
+    confirmed: 'تأییدشده',
+    processing: 'در حال آماده‌سازی',
+    shipped: 'ارسال‌شده',
+    delivered: 'تحویل‌شده',
+    cancelled: 'لغوشده',
+    return_requested: 'درخواست بازگشت',
+    returned: 'بازگشت داده‌شده',
+  },
+} as const;

@@ -1,0 +1,362 @@
+@import 'tailwindcss';
+
+@theme static {
+  --color-brand-primary: #ffb000;
+  --color-brand-primary-hover: #f0a000;
+  --color-brand-secondary: #ffe1a1;
+  --color-accent: #e7a400;
+  --color-page-background: #fffcf8;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fbf0df;
+  --color-text-primary: #35190e;
+  --color-text-secondary: #625042;
+  --color-border: #a78870;
+  --color-border-muted: #eaddd1;
+  --color-success: #226244;
+  --color-warning: #7b440d;
+  --color-danger: #a12632;
+  --color-info: #245478;
+  --color-focus-ring: #80521a;
+  --radius-card: 1rem;
+  --shadow-card: 0 2px 8px rgb(53 25 14 / 7%);
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-body:
+      var(--font-vazirmatn, Vazirmatn), var(--font-inter, Inter), system-ui,
+      sans-serif;
+  }
+
+  body {
+    min-block-size: 100svh;
+    background: var(--color-page-background);
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+    line-height: 1.75;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .page-container {
+    inline-size: 100%;
+    max-inline-size: 90rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3.125vw, 3rem);
+  }
+
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    color: var(--color-text-primary);
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 180ms ease;
+  }
+
+  .ui-button--primary {
+    background: var(--color-brand-primary);
+  }
+
+  .ui-button--primary:not(:disabled):hover {
+    background: var(--color-brand-primary-hover);
+  }
+
+  .ui-button--secondary {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .ui-button--quiet {
+    background: transparent;
+  }
+
+  .ui-button--secondary:not(:disabled):hover,
+  .ui-button--quiet:not(:disabled):hover {
+    background: var(--color-surface-muted);
+  }
+
+  .ui-button:disabled {
+    border-color: var(--color-border-muted);
+    background: var(--color-surface-muted);
+    color: var(--color-text-secondary);
+    cursor: not-allowed;
+  }
+
+  .ui-field {
+    display: grid;
+    gap: 0.375rem;
+    font-weight: 600;
+  }
+
+  .ui-input {
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    font-weight: 400;
+  }
+
+  .ui-input::placeholder,
+  .ui-field-hint {
+    color: var(--color-text-secondary);
+  }
+
+  .ui-input:disabled {
+    background: var(--color-surface-muted);
+    cursor: not-allowed;
+  }
+
+  .ui-input[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+
+  .ui-field-hint,
+  .ui-field-error {
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  .ui-field-error {
+    color: var(--color-danger);
+  }
+
+  .ui-card {
+    border: 1px solid var(--color-border-muted);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .ui-badge {
+    display: inline-block;
+    padding-block: 0.25rem;
+    padding-inline: 0.75rem;
+    border-radius: 100vi;
+    background: var(--color-surface-muted);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .ui-badge--success {
+    color: var(--color-success);
+  }
+  .ui-badge--warning {
+    color: var(--color-warning);
+  }
+  .ui-badge--danger {
+    color: var(--color-danger);
+  }
+  .ui-badge--info {
+    color: var(--color-info);
+  }
+
+  .ui-skeleton {
+    border-radius: var(--radius-card);
+    background: var(--color-surface-muted);
+  }
+
+  .ui-modal {
+    position: fixed;
+    inset: 0;
+    max-block-size: calc(100dvh - 2rem);
+    inline-size: min(32rem, calc(100% - 2rem));
+    max-inline-size: none;
+    margin: auto;
+    padding: clamp(1rem, 4vw, 1.5rem);
+    overflow: auto;
+    border: 1px solid var(--color-border-muted);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    box-shadow: var(--shadow-card);
+  }
+
+  .ui-modal::backdrop {
+    background: rgb(53 25 14 / 45%);
+  }
+
+  .ui-modal--drawer {
+    inset-inline-end: auto;
+    max-block-size: none;
+    block-size: 100dvh;
+    inline-size: min(24rem, 100%);
+    margin: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .ui-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-block-end: 1rem;
+  }
+
+  .ui-modal-header > h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+
+  .ui-modal > p {
+    margin-block-end: 1rem;
+    color: var(--color-text-secondary);
+  }
+
+  .ui-accordion {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .ui-accordion > details {
+    border: 1px solid var(--color-border-muted);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+  }
+
+  .ui-accordion summary {
+    display: flex;
+    min-block-size: 3.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    border-radius: inherit;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .ui-accordion summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ui-accordion summary::after {
+    content: '';
+    flex: 0 0 0.55rem;
+    block-size: 0.55rem;
+    margin-inline-end: 0.25rem;
+    border-block-end: 2px solid currentColor;
+    border-inline-end: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 180ms ease;
+  }
+
+  [dir='rtl'] .ui-accordion summary::after {
+    transform: rotate(-45deg);
+  }
+  .ui-accordion [open] > summary::after {
+    transform: rotate(225deg);
+  }
+  [dir='rtl'] .ui-accordion [open] > summary::after {
+    transform: rotate(135deg);
+  }
+
+  .ui-accordion-content {
+    padding-block-end: 1rem;
+    padding-inline: 1rem;
+    color: var(--color-text-secondary);
+  }
+
+  @supports selector(details::details-content) and
+    (interpolate-size: allow-keywords) {
+    .ui-accordion details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size 180ms ease,
+        content-visibility 180ms allow-discrete;
+    }
+
+    .ui-accordion details[open]::details-content {
+      block-size: auto;
+    }
+  }
+
+  .ui-pagination,
+  .ui-pagination > li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .ui-pagination {
+    flex-wrap: wrap;
+  }
+
+  .ui-toast-viewport {
+    position: fixed;
+    z-index: 20;
+    inset-block-end: 1rem;
+    inset-inline-end: 1rem;
+    display: grid;
+    gap: 0.5rem;
+    inline-size: min(24rem, calc(100% - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    overflow: auto;
+    padding: 0.25rem;
+  }
+
+  .ui-toast {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    padding-inline-start: 0.75rem;
+    border: 1px solid var(--color-border-muted);
+    border-inline-start: 4px solid var(--color-info);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .ui-toast > p {
+    overflow-wrap: anywhere;
+  }
+  .ui-toast--success {
+    border-inline-start-color: var(--color-success);
+  }
+  .ui-toast--danger {
+    border-inline-start-color: var(--color-danger);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-button,
+    .ui-accordion summary::after {
+      transition: none;
+    }
+
+    @supports selector(details::details-content) {
+      .ui-accordion details::details-content {
+        transition: none;
+      }
+    }
+  }
+}
