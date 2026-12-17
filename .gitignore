@@ -14,3 +14,7 @@ uploads/
 *.sql.dump
 *.dump
 .DS_Store
+AGENTS.md
+agent.md
+/.codex/
+/context/
