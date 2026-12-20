@@ -320,6 +320,45 @@ export const categoryCopy = {
   pageTitle: (name: string, number: string) => `${name}، صفحهٔ ${number}`,
 } as const;
 
+export const reviewCopy = {
+  title: 'دیدگاه‌ها و امتیازهای من',
+  navigation: 'بخش‌های دیدگاه و امتیاز',
+  comments: 'دیدگاه‌های من',
+  ratings: 'امتیازهای من',
+  noComments: 'هنوز دیدگاهی ثبت نکرده‌اید.',
+  noRatings: 'هنوز به محصولی امتیاز نداده‌اید.',
+  signIn: 'برای ثبت دیدگاه یا امتیاز وارد شوید',
+  customerOnly: 'ثبت دیدگاه و امتیاز با حساب مشتری انجام می‌شود.',
+  comment: 'متن دیدگاه',
+  addComment: 'ثبت دیدگاه',
+  editComment: 'ویرایش دیدگاه',
+  deleteComment: 'حذف دیدگاه',
+  confirmDelete: 'دیدگاه در انتظار بررسی حذف شود؟',
+  savedComment: 'دیدگاه ذخیره شد و پس از تأیید منتشر می‌شود.',
+  deletedComment: 'دیدگاه حذف شد.',
+  editNotice: 'دیدگاه پس از ویرایش دوباره بررسی می‌شود.',
+  manageComment: 'مدیریت دیدگاه',
+  commentStatus: {
+    pending: 'در انتظار بررسی',
+    approved: 'منتشرشده',
+    rejected: 'ردشده',
+    hidden: 'پنهان‌شده',
+  },
+  moderationReason: 'دلیل بررسی',
+  rating: 'امتیاز شما',
+  addRating: 'ثبت امتیاز',
+  editRating: 'ویرایش امتیاز',
+  savedRating: 'امتیاز ذخیره شد.',
+  deliveryRequired: 'پس از تحویل سفارش این محصول، می‌توانید به آن امتیاز دهید.',
+  errors: {
+    commentMissing: 'این دیدگاه دیگر در دسترس نیست.',
+    commentLocked: 'وضعیت دیدگاه تغییر کرده است. صفحه را دوباره بارگذاری کنید.',
+    commentInvalid: 'متن دیدگاه را بررسی کنید.',
+    commentExists:
+      'برای این محصول یک دیدگاه در انتظار بررسی یا منتشرشده دارید.',
+  },
+} as const;
+
 export const cartCopy = {
   added: 'به سبد خرید اضافه شد.',
   cannotBuy: 'این کالا اکنون قابل خرید نیست.',

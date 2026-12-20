@@ -5,6 +5,7 @@ import type {
 } from '@petshop/contracts';
 import { Pagination } from '../../components/ui/pagination';
 import { catalogCopy, homeCopy, productCopy } from '../../content/fa';
+import { ProductFeedback } from '../feedback/product-feedback';
 import { productPath } from './catalog-paths';
 
 const numberFormat = new Intl.NumberFormat('fa-IR');
@@ -85,7 +86,7 @@ export function ProductReviews({
                       <span>{productCopy.verifiedPurchase}</span>
                     )}
                   </div>
-                  <p>{comment.content}</p>
+                  <p dir="auto">{comment.content}</p>
                 </li>
               ))}
             </ul>
@@ -103,6 +104,7 @@ export function ProductReviews({
           )}
         </div>
       </div>
+      <ProductFeedback productId={product.id} slug={product.slug} />
     </section>
   );
 }

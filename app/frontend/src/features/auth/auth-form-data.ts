@@ -134,10 +134,17 @@ type OrderReturnPath =
   | `/account/orders?page=${number}`
   | `/account/orders/${string}`;
 
+type FeedbackReturnPath =
+  | '/account/feedback'
+  | '/account/feedback/ratings'
+  | `/account/feedback?page=${number}`
+  | `/account/feedback/ratings?page=${number}`;
+
 export type ProtectedPath =
   | '/account'
   | '/account/addresses'
   | '/account/favorites'
+  | FeedbackReturnPath
   | OrderReturnPath
   | '/cart'
   | '/checkout'
@@ -158,19 +165,33 @@ export function safeReturnPath(
   )
     return value;
   if (typeof value !== 'string') return;
-  if (isOrderPath(value)) return value;
-  const product = /^\/products\/([^?]+)(?:\?quantity=([0-9]+))?$/.exec(value);
+  if (isOrderPath(value) || isFeedbackPath(value)) return value;
+  const product =
+    /^\/products\/([^?#]+)(?:\?quantity=([0-9]+))?(#reviews)?$/.exec(value);
   if (!product?.[1]) return;
   const quantity = parsePurchaseQuantity(product[2]);
   if (product[2] !== undefined && quantity === undefined) return;
   try {
     const slug = decodeURIComponent(product[1]);
     if (/^[\p{L}\p{M}\p{N}\u200c_-]{1,260}$/u.test(slug)) {
-      return productPath(slug, quantity);
+      return product[3]
+        ? `${productPath(slug, quantity)}#reviews`
+        : productPath(slug, quantity);
     }
   } catch {
     return;
   }
+}
+
+function isFeedbackPath(value: string): value is FeedbackReturnPath {
+  const path =
+    /^\/account\/feedback(?:\/ratings)?(?:\?page=([1-9]\d{0,15}))?$/.exec(
+      value,
+    );
+  return (
+    path !== null &&
+    (path[1] === undefined || Number.isSafeInteger(Number(path[1])))
+  );
 }
 
 function isOrderPath(value: string): value is OrderReturnPath {

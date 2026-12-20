@@ -353,4 +353,217 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
     expect(conflict.body.error.code).toBe('ORDER_CANCELLATION_UNAVAILABLE');
     expect(await stock(productId)).toBe(0);
   });
+
+  it('limits concurrent comments and enforces ownership and moderation states', async () => {
+    const [buyer, other, admin, unverified, productId, privateProduct] =
+      await Promise.all([
+        identity(),
+        identity(),
+        identity('admin'),
+        identity('customer', false),
+        product(4),
+        product(1, 120, false),
+      ]);
+    const comments = '/api/v1/users/me/comments';
+    const state = `/api/v1/users/me/feedback/products/${productId}`;
+    const publicComments = `/api/v1/products/${productId}/comments`;
+    const input = { productId, content: '  A useful product.  ' };
+
+    await request(app).get(comments).expect(401);
+    await admin.post(comments).send(input).expect(403);
+    await unverified.post(comments).send(input).expect(401);
+    await buyer
+      .post(comments)
+      .send({ ...input, status: 'approved' })
+      .expect(400);
+    await buyer
+      .post(comments)
+      .send({ ...input, isVerifiedPurchase: true })
+      .expect(400);
+    for (const content of ['   ', 'x'.repeat(2001), 'invalid\0text']) {
+      await buyer
+        .post(comments)
+        .send({ ...input, content })
+        .expect(400);
+    }
+    await buyer
+      .post(comments)
+      .send({ ...input, productId: privateProduct })
+      .expect(404);
+
+    const attempts = await Promise.all([
+      buyer.post(comments).send(input),
+      buyer.post(comments).send(input),
+    ]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const created = attempts.find(({ status }) => status === 201)!.body.data;
+    expect(created).toMatchObject({
+      content: 'A useful product.',
+      status: 'pending',
+      isVerifiedPurchase: false,
+    });
+    const path = `${comments}/${created.id}`;
+    expect(
+      (await request(app).get(publicComments).expect(200)).body.data,
+    ).toEqual([]);
+    expect(
+      (await buyer.get(state).expect(200)).body.data.activeCommentStatus,
+    ).toBe('pending');
+    const ownPage = await buyer
+      .get(comments + '?page=1&pageSize=1')
+      .expect(200);
+    expect(ownPage.body.meta).toMatchObject({ totalItems: 1, totalPages: 1 });
+    expect(ownPage.body.data).toMatchObject([
+      {
+        id: created.id,
+        content: created.content,
+        status: 'pending',
+        product: { id: productId, slug: productId },
+      },
+    ]);
+    const emptyPage = await buyer
+      .get(comments + '?page=2&pageSize=1')
+      .expect(200);
+    expect(emptyPage.body.meta.totalItems).toBe(1);
+    expect(emptyPage.body.data).toEqual([]);
+    expect((await other.get(comments).expect(200)).body.data).toEqual([]);
+    await other.put(path).send({ content: 'Foreign edit' }).expect(404);
+    await other.delete(path).expect(404);
+
+    async function moderate(status: 'approved' | 'rejected' | 'hidden') {
+      await pool.query(
+        `UPDATE comments SET status = $2, moderation_reason = 'Fixture moderation',
+           moderated_at = now(), moderated_by_user_id = (SELECT id FROM users WHERE role = 'admin' LIMIT 1)
+         WHERE id = $1`,
+        [created.id, status],
+      );
+    }
+    await moderate('approved');
+    const published = await request(app).get(publicComments).expect(200);
+    expect(published.body.data).toMatchObject([{ content: created.content }]);
+    expect(published.body.data[0]).not.toHaveProperty('moderationReason');
+    await buyer.delete(path).expect(409);
+    await buyer.put(path).send({ content: created.content }).expect(200);
+    expect(
+      (await request(app).get(publicComments).expect(200)).body.data,
+    ).toHaveLength(1);
+    const edited = await buyer
+      .put(path)
+      .send({ content: 'Edited feedback.' })
+      .expect(200);
+    expect(edited.body.data).toMatchObject({
+      status: 'pending',
+      content: 'Edited feedback.',
+      moderationReason: null,
+    });
+    expect(
+      (await request(app).get(publicComments).expect(200)).body.data,
+    ).toEqual([]);
+
+    await moderate('approved');
+    await moderate('hidden');
+    await buyer
+      .put(path)
+      .send({ content: 'Cannot edit hidden feedback' })
+      .expect(409);
+    await moderate('rejected');
+    const rejected = await buyer.get(comments).expect(200);
+    expect(rejected.body.data).toMatchObject([
+      { status: 'rejected', moderationReason: 'Fixture moderation' },
+    ]);
+    await buyer
+      .put(path)
+      .send({ content: 'Cannot edit rejected feedback' })
+      .expect(409);
+    await buyer.delete(path).expect(409);
+    const replacement = await buyer.post(comments).send(input).expect(201);
+    await buyer.delete(`${comments}/${replacement.body.data.id}`).expect(200);
+    expect((await buyer.get(comments).expect(200)).body.data).toHaveLength(1);
+    expect(
+      (await buyer.get(state).expect(200)).body.data.activeCommentStatus,
+    ).toBeNull();
+  });
+
+  it('checks delivered order ownership and contents before awarding a badge or accepting a rating', async () => {
+    const [buyer, other, productId, differentProduct] = await Promise.all([
+      identity(),
+      identity(),
+      product(3),
+      product(4),
+    ]);
+    const ratings = '/api/v1/users/me/ratings';
+    const rate = `${ratings}/${productId}`;
+    const state = `/api/v1/users/me/feedback/products/${productId}`;
+    const address = await createAddress(buyer);
+    const added = await buyer
+      .post(cart + '/items')
+      .send({ productId, quantity: 1 })
+      .expect(200);
+    const order = await buyer
+      .post(orders)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        addressId: address.body.data.id,
+        cartVersion: added.body.data.version,
+      })
+      .expect(201);
+
+    for (const score of [0, 6, 4.5, '4'])
+      await buyer.put(rate).send({ score }).expect(400);
+    await buyer.put(rate).send({ score: 4, ratingAverage: 4 }).expect(400);
+    const pending = await buyer.put(rate).send({ score: 4 }).expect(403);
+    expect(pending.body.error.code).toBe('RATING_REQUIRES_DELIVERY');
+    expect(
+      (await buyer.get(state).expect(200)).body.data.isVerifiedPurchase,
+    ).toBe(false);
+
+    await pool.query("UPDATE orders SET status = 'delivered' WHERE id = $1", [
+      order.body.data.id,
+    ]);
+    await other.put(rate).send({ score: 4 }).expect(403);
+    await buyer
+      .put(`${ratings}/${differentProduct}`)
+      .send({ score: 4 })
+      .expect(403);
+    const comment = await buyer
+      .post('/api/v1/users/me/comments')
+      .send({ productId, content: 'Verified feedback.' })
+      .expect(201);
+    expect(comment.body.data.isVerifiedPurchase).toBe(true);
+
+    const concurrent = await Promise.all([
+      buyer.put(rate).send({ score: 5 }),
+      buyer.put(rate).send({ score: 5 }),
+    ]);
+    expect(concurrent.map(({ status }) => status)).toEqual([200, 200]);
+    expect(concurrent[0]!.body.data.id).toBe(concurrent[1]!.body.data.id);
+    const updated = await buyer.put(rate).send({ score: 2 }).expect(200);
+    expect(updated.body.data.id).toBe(concurrent[0]!.body.data.id);
+    expect((await buyer.get(state).expect(200)).body.data).toMatchObject({
+      rating: { score: 2 },
+      isVerifiedPurchase: true,
+    });
+    const ownRatings = await buyer.get(ratings + '?pageSize=1').expect(200);
+    expect(ownRatings.body.meta.totalItems).toBe(1);
+    expect(ownRatings.body.data).toMatchObject([
+      { score: 2, canRate: true, product: { id: productId, slug: productId } },
+    ]);
+    expect((await other.get(ratings).expect(200)).body.data).toEqual([]);
+    const detail = await request(app)
+      .get(`/api/v1/products/${productId}`)
+      .expect(200);
+    expect(detail.body.data).toMatchObject({
+      ratingAverage: 2,
+      ratingCount: 1,
+      ratingDistribution: [0, 1, 0, 0, 0],
+    });
+
+    await pool.query('UPDATE products SET is_active = false WHERE id = $1', [
+      productId,
+    ]);
+    await buyer.put(rate).send({ score: 3 }).expect(404);
+    expect((await buyer.get(ratings).expect(200)).body.data).toMatchObject([
+      { score: 2, canRate: false, product: { slug: null } },
+    ]);
+  });
 });

@@ -49,9 +49,12 @@ export function LoginForm({ returnTo }: { returnTo: ReturnPath | undefined }) {
       await queryClient.cancelQueries({ queryKey: sessionQueryKey });
       const session = await authApi.login({ identifier, password });
       queryClient.setQueryData(sessionQueryKey, session);
-      router.replace(
-        returnTo ?? (session.user.role === 'admin' ? '/admin' : '/account'),
-      );
+      const destination =
+        returnTo ?? (session.user.role === 'admin' ? '/admin' : '/account');
+      // The app router can append the reviews fragment twice after login.
+      if (destination.endsWith('#reviews'))
+        window.location.replace(destination);
+      else router.replace(destination);
     });
   }
 

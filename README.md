@@ -158,6 +158,25 @@ Both collections accept `page` and `pageSize` query parameters and return the
 standard pagination envelope. The storefront keeps the access token in memory
 and uses the existing refresh flow for expired sessions.
 
+## Customer feedback
+
+Verified customers can submit comments on product pages and manage their own
+feedback under `/account/feedback` and `/account/feedback/ratings`.
+
+- `GET /users/me/feedback/products/:productId` reads eligibility, active comment
+  status, and the customer's rating for a public product.
+- `GET /users/me/comments` and `GET /users/me/ratings` return paginated private
+  lists. `POST /users/me/comments` accepts `{ productId, content }`.
+- `PUT /users/me/comments/:commentId` accepts `{ content }` for a pending or
+  approved comment. `DELETE /users/me/comments/:commentId` removes a pending comment.
+- `PUT /users/me/ratings/:productId` accepts an integer `{ score }` from 1 through 5. A delivered order belonging to the customer must contain the product.
+
+A customer may have one pending or approved comment per product. New comments
+and edits to approved comments require moderation before appearing in the
+public catalog. A comment gets the verified-purchase badge if the customer had
+a delivered order containing the product at submission time. The administrator
+moderation interface is planned for Phase 11.
+
 ## API foundation
 
 `GET /api/v1/health` returns process liveness:
@@ -246,7 +265,11 @@ and the test API on loopback ports 3316 and 4316. The suite covers registration,
 mobile verification with fake SMS, login, logout, protected entry points,
 password recovery, and customer profile, address, and favorite flows. It also
 covers category and product navigation, search and filters, public feedback,
-canonical metadata, and 404 responses.
+canonical metadata, and 404 responses. Feedback tests cover comment moderation
+visibility, verified purchases, and managing comments and ratings on desktop
+and mobile. The default command starts a fresh test API for each browser
+project so authentication rate limits apply independently. Pass
+`-- --project=desktop` or `-- --project=mobile` to run a single project.
 
 `npm run build` starts with Turbopack. If its local PostCSS worker socket is
 denied with `EPERM`, the frontend reports the denial and retries once with

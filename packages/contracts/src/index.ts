@@ -191,6 +191,50 @@ export interface CatalogProductComment {
   isVerifiedPurchase: boolean;
 }
 
+export interface CommentInput {
+  content: string;
+}
+
+export interface CreateCommentInput extends CommentInput {
+  productId: string;
+}
+
+export interface RatingInput {
+  score: number;
+}
+
+export interface CustomerComment extends CatalogProductComment {
+  status: 'pending' | 'approved' | 'rejected' | 'hidden';
+  moderationReason: string | null;
+}
+
+export interface CustomerRating {
+  id: string;
+  score: number;
+  updatedAt: string;
+}
+
+export interface FeedbackProduct {
+  id: string;
+  slug: string | null;
+  title: string;
+}
+
+export interface CustomerCommentEntry extends CustomerComment {
+  product: FeedbackProduct;
+}
+
+export interface CustomerRatingEntry extends CustomerRating {
+  product: FeedbackProduct;
+  canRate: boolean;
+}
+
+export interface ProductFeedbackState {
+  activeCommentStatus: 'pending' | 'approved' | null;
+  isVerifiedPurchase: boolean;
+  rating: CustomerRating | null;
+}
+
 export type CatalogSort = 'newest' | 'price-asc' | 'price-desc' | 'rating';
 
 export interface CatalogProductQuery {

@@ -2,6 +2,8 @@ import { Router, type RequestHandler } from 'express';
 import { paginationSchema } from '../../shared/http/pagination.ts';
 import { requireRole } from '../../shared/middleware/authentication.middleware.ts';
 import { validateRequest } from '../../shared/middleware/validation.middleware.ts';
+import { createFeedbackRouter } from '../feedback/feedback.route.ts';
+import type { FeedbackService } from '../feedback/feedback.service.ts';
 import { CustomerController } from './customer.controller.ts';
 import type { CustomerService } from './customer.service.ts';
 import {
@@ -14,6 +16,7 @@ import {
 export function createCustomerRouter(
   service: CustomerService,
   authenticate: RequestHandler,
+  feedback: FeedbackService,
 ) {
   const router = Router();
   const controller = new CustomerController(service);
@@ -69,5 +72,6 @@ export function createCustomerRouter(
     favoriteParams,
     controller.removeFavorite,
   );
+  router.use(createFeedbackRouter(feedback));
   return router;
 }

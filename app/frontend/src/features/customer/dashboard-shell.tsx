@@ -11,6 +11,7 @@ import {
   customerCopy,
   feedbackCopy,
   orderCopy,
+  reviewCopy,
   storefrontCopy,
 } from '../../content/fa';
 import { authApi, sessionQueryKey } from '../auth/auth-api';
@@ -32,6 +33,7 @@ const links = [
   { href: '/account/addresses', label: customerCopy.addresses.title },
   { href: '/account/favorites', label: customerCopy.favorites.title },
   { href: '/account/orders', label: orderCopy.title },
+  { href: '/account/feedback', label: reviewCopy.title },
 ] as const;
 
 export function useCustomer() {
@@ -55,12 +57,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       const isOrderRoute =
         pathname === '/account/orders' ||
         pathname.startsWith('/account/orders/');
-      const page = isOrderRoute
-        ? dashboardPage(
-            new URLSearchParams(window.location.search).get('page') ??
-              undefined,
-          )
-        : 1;
+      const isFeedbackRoute =
+        pathname === '/account/feedback' ||
+        pathname === '/account/feedback/ratings';
+      const page =
+        isOrderRoute || isFeedbackRoute
+          ? dashboardPage(
+              new URLSearchParams(window.location.search).get('page') ??
+                undefined,
+            )
+          : 1;
       const returnPath =
         safeReturnPath(dashboardPageHref(pathname, page)) ?? '/account';
       router.replace(authHref('/login', returnPath));
@@ -109,7 +115,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <Card className="p-2 lg:p-3">
             <nav
               aria-label={customerCopy.navigation}
-              className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1"
+              className="grid grid-cols-2 gap-1 sm:grid-cols-5 lg:grid-cols-1"
             >
               {links.map(({ href, label }) => {
                 const isActive =

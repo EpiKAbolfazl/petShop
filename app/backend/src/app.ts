@@ -31,6 +31,7 @@ import { createAuthenticationMiddleware } from './shared/middleware/authenticati
 import { createCustomerRouter } from './modules/customer/customer.route.ts';
 import { CustomerRepository } from './modules/customer/customer.repository.ts';
 import { CustomerService } from './modules/customer/customer.service.ts';
+import { FeedbackService } from './modules/feedback/feedback.service.ts';
 import { CartRepository } from './modules/carts/cart.repository.ts';
 import { createCartRouter } from './modules/carts/cart.route.ts';
 import { CartService } from './modules/carts/cart.service.ts';
@@ -124,6 +125,7 @@ export function createApp(
       createCustomerRouter(
         new CustomerService(new CustomerRepository(dependencies.pool), catalog),
         authenticate,
+        new FeedbackService(dependencies.pool),
       ),
     );
     const carts = new CartRepository(dependencies.pool);
