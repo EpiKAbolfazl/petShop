@@ -72,8 +72,15 @@ export async function apiRequest<TData, TBody = never>(
 
   const headers = new Headers(providedHeaders);
   headers.set('Accept', 'application/json');
-  const json = body === undefined ? undefined : JSON.stringify(body);
-  if (json !== undefined) headers.set('Content-Type', 'application/json');
+  const isForm = body instanceof FormData;
+  const payloadBody = isForm
+    ? body
+    : body === undefined
+      ? undefined
+      : JSON.stringify(body);
+  if (isForm) headers.delete('Content-Type');
+  else if (payloadBody !== undefined)
+    headers.set('Content-Type', 'application/json');
 
   let response: Response;
   try {
@@ -82,7 +89,7 @@ export async function apiRequest<TData, TBody = never>(
       ...options,
       redirect: 'error',
       headers,
-      ...(json === undefined ? {} : { body: json }),
+      ...(payloadBody === undefined ? {} : { body: payloadBody }),
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;

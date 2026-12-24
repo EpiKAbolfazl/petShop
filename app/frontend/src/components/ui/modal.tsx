@@ -14,6 +14,7 @@ type ModalProps = {
   title: string;
   description?: ReactNode;
   isOpen: boolean;
+  isCloseDisabled?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
@@ -52,6 +53,7 @@ function Modal({
   title,
   description,
   isOpen,
+  isCloseDisabled = false,
   onClose,
   children,
   variant,
@@ -74,7 +76,7 @@ function Modal({
         trigger.isConnected &&
         dialog.ownerDocument.activeElement === dialog.ownerDocument.body
       ) {
-        trigger.focus();
+        trigger.focus({ preventScroll: true });
       }
     };
   }, [isOpen]);
@@ -87,13 +89,13 @@ function Modal({
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!isCloseDisabled) onClose();
       }}
       onKeyDown={handleTabKey}
     >
       <div className="ui-modal-header">
         <h2 id={titleId}>{title}</h2>
-        <Button variant="quiet" onClick={onClose}>
+        <Button variant="quiet" disabled={isCloseDisabled} onClick={onClose}>
           {uiCopy.close}
         </Button>
       </div>

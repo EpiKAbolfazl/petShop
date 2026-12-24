@@ -1,4 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  LocalProductMedia,
+  MAX_PRODUCT_IMAGE_BYTES,
+} from '../src/shared/storage/product-media.ts';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import request from 'supertest';
@@ -39,6 +45,7 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
   let tokens: ReturnType<typeof createTokenService>;
   let mobileSequence = 0;
   let hasSchema = false;
+  let mediaDirectory: string | undefined;
 
   beforeAll(async () => {
     root = new Pool({ connectionString: databaseUrl });
@@ -64,7 +71,13 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
       pool,
       fileURLToPath(new URL('../migrations/', import.meta.url)),
     );
-    app = createApp(config, logger, { pool });
+    const uploadRoot = fileURLToPath(new URL('../uploads/', import.meta.url));
+    await mkdir(uploadRoot, { recursive: true });
+    mediaDirectory = await mkdtemp(join(uploadRoot, 'integration-'));
+    app = createApp(config, logger, {
+      pool,
+      productMedia: new LocalProductMedia(mediaDirectory),
+    });
   });
 
   afterAll(async () => {
@@ -73,6 +86,8 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
       if (hasSchema) await root.query(`DROP SCHEMA "${schema}" CASCADE`);
     } finally {
       await root?.end();
+      if (mediaDirectory)
+        await rm(mediaDirectory, { recursive: true, force: true });
     }
   });
 
@@ -119,6 +134,187 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
 
   const createAddress = (as: Awaited<ReturnType<typeof identity>>) =>
     as.post('/api/v1/users/me/addresses').send(addressInput).expect(201);
+
+  it('authorizes image uploads, validates signatures and limits, reorders the storefront, audits and removes files safely', async () => {
+    const [admin, buyer] = await Promise.all([identity('admin'), identity()]);
+    const id = await product(5);
+    const foreignId = await product(3);
+    const path = `/api/v1/admin/products/${id}/images`;
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const upload = (
+      revision: string,
+      buffer = png,
+      name = 'pet.png',
+      contentType = 'image/png',
+      altText = 'Pet test image',
+    ) =>
+      admin
+        .post(path)
+        .field('revision', revision)
+        .field('altText', altText)
+        .attach('image', buffer, { filename: name, contentType });
+    const initial = (await admin.get(path).expect(200)).body.data;
+    expect(initial.images).toEqual([]);
+    await request(app).get(path).expect(401);
+    await buyer.get(path).expect(403);
+    await buyer.post(path).send({}).expect(403);
+    await admin.post(path).send({ revision: initial.revision }).expect(400);
+    await upload(initial.revision, Buffer.from('<svg/>')).expect(415);
+    await upload(initial.revision, png, 'pet.jpeg', 'image/jpeg').expect(415);
+    await upload(
+      initial.revision,
+      Buffer.alloc(MAX_PRODUCT_IMAGE_BYTES + 1),
+    ).expect(413);
+    await upload(
+      initial.revision,
+      Buffer.alloc(MAX_PRODUCT_IMAGE_BYTES + 32 * 1024),
+    ).expect(413);
+    await admin
+      .post(path)
+      .field('revision', initial.revision)
+      .field('altText', '')
+      .attach('image', png, 'pet.png')
+      .attach('image', png, 'pet.png')
+      .expect(400);
+    expect(await readdir(mediaDirectory!)).toEqual([]);
+
+    const first = (await upload(initial.revision).expect(201)).body.data;
+    expect(first.images[0]).toMatchObject({
+      isPrimary: true,
+      sortOrder: 0,
+      altText: 'Pet test image',
+    });
+    const firstImage = first.images[0];
+    expect(firstImage.storageKey).toMatch(/^uploads\/[a-f0-9-]+\.png$/);
+    await upload(initial.revision).expect(409);
+    const race = await Promise.all([
+      upload(first.revision, png, 'a.png', 'image/png', 'Second image'),
+      upload(first.revision, png, 'b.png', 'image/png', 'Second image'),
+    ]);
+    expect(race.map((response) => response.status).sort()).toEqual([201, 409]);
+    const second = race.find((response) => response.status === 201)!.body.data;
+    const secondImage = second.images[1];
+    const filePath = `/api/v1/media/products/${firstImage.storageKey.slice('uploads/'.length)}`;
+    const media = await request(app)
+      .get(filePath)
+      .expect(200)
+      .expect('Content-Type', /image\/png/)
+      .expect('X-Content-Type-Options', 'nosniff');
+    expect(media.body).toEqual(png);
+    await request(app).get('/api/v1/media/products/..%2fpet.png').expect(404);
+    await request(app).get('/api/v1/media/products/pet.svg').expect(404);
+    await admin
+      .put(`${path}/order`)
+      .send({
+        revision: second.revision,
+        ids: [secondImage.id, secondImage.id],
+      })
+      .expect(400);
+    await admin
+      .put(`${path}/order`)
+      .send({ revision: second.revision, ids: [secondImage.id, foreignId] })
+      .expect(400);
+    await admin
+      .delete(`${path}/${foreignId}`)
+      .send({ revision: second.revision })
+      .expect(404);
+    const ordered = (
+      await admin
+        .put(`${path}/order`)
+        .send({
+          revision: second.revision,
+          ids: [secondImage.id, firstImage.id],
+        })
+        .expect(200)
+    ).body.data;
+    expect(
+      ordered.images.map(
+        (image: { id: string; isPrimary: boolean; sortOrder: number }) => [
+          image.id,
+          image.isPrimary,
+          image.sortOrder,
+        ],
+      ),
+    ).toEqual([
+      [secondImage.id, true, 0],
+      [firstImage.id, false, 1],
+    ]);
+    const detail = (
+      await request(app).get(`/api/v1/products/${id}`).expect(200)
+    ).body.data;
+    expect(
+      detail.images.map((image: { storageKey: string }) => image.storageKey),
+    ).toEqual([secondImage.storageKey, firstImage.storageKey]);
+    expect(detail.image.storageKey).toBe(secondImage.storageKey);
+    await admin
+      .delete(`${path}/${firstImage.id}`)
+      .send({ revision: second.revision })
+      .expect(409);
+    let state = ordered;
+    for (let index = 2; index < 8; index++)
+      state = (await upload(state.revision).expect(201)).body.data;
+    await upload(state.revision).expect(409);
+    expect(await readdir(mediaDirectory!)).toHaveLength(8);
+    const removed = (
+      await admin
+        .delete(`${path}/${secondImage.id}`)
+        .send({ revision: state.revision })
+        .expect(200)
+    ).body.data;
+    expect(removed.images[0]).toMatchObject({
+      id: firstImage.id,
+      isPrimary: true,
+      sortOrder: 0,
+    });
+    await request(app)
+      .get(
+        `/api/v1/media/products/${secondImage.storageKey.slice('uploads/'.length)}`,
+      )
+      .expect(404);
+    expect(await readdir(mediaDirectory!)).toHaveLength(7);
+    const audit = await pool.query<{ action: string }>(
+      'SELECT action FROM audit_logs WHERE resource_id = $1 AND action LIKE $2 ORDER BY created_at',
+      [id, 'product.image.%'],
+    );
+    expect(audit.rows.map(({ action }) => action)).toEqual([
+      ...Array(2).fill('product.image.uploaded'),
+      'product.image.reordered',
+      ...Array(6).fill('product.image.uploaded'),
+      'product.image.removed',
+    ]);
+  });
+
+  it('cleans up an uploaded file when the database mutation fails', async () => {
+    const admin = await identity('admin');
+    const id = await product(3);
+    const path = `/api/v1/admin/products/${id}/images`;
+    const initial = (await admin.get(path).expect(200)).body.data;
+    const before = await readdir(mediaDirectory!);
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await pool.query(
+      `CREATE FUNCTION reject_image_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action = 'product.image.uploaded' THEN RAISE EXCEPTION 'fixture rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_test_image_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION reject_image_audit();`,
+    );
+    try {
+      await admin
+        .post(path)
+        .field('revision', initial.revision)
+        .field('altText', '')
+        .attach('image', png, { filename: 'pet.png', contentType: 'image/png' })
+        .expect(500);
+      expect((await admin.get(path).expect(200)).body.data).toEqual(initial);
+      expect(await readdir(mediaDirectory!)).toEqual(before);
+    } finally {
+      await pool.query(
+        'DROP TRIGGER reject_test_image_audit ON audit_logs; DROP FUNCTION reject_image_audit();',
+      );
+    }
+  });
 
   it('creates and edits products with validated catalog fields and server-only authorization', async () => {
     const [admin, buyer] = await Promise.all([identity('admin'), identity()]);

@@ -78,7 +78,7 @@
     background: var(--color-brand-primary);
   }
 
-  .ui-button--primary:not(:disabled):hover {
+  .ui-button--primary:not(:disabled, [aria-disabled='true']):hover {
     background: var(--color-brand-primary-hover);
   }
 
@@ -91,12 +91,12 @@
     background: transparent;
   }
 
-  .ui-button--secondary:not(:disabled):hover,
-  .ui-button--quiet:not(:disabled):hover {
+  .ui-button--secondary:not(:disabled, [aria-disabled='true']):hover,
+  .ui-button--quiet:not(:disabled, [aria-disabled='true']):hover {
     background: var(--color-surface-muted);
   }
 
-  .ui-button:disabled {
+  .ui-button:is(:disabled, [aria-disabled='true']) {
     border-color: var(--color-border-muted);
     background: var(--color-surface-muted);
     color: var(--color-text-secondary);

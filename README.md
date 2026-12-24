@@ -224,6 +224,31 @@ Updates, visibility changes, and soft deletion return `409` for stale revisions.
 also returns `409` if an active product uses the slug or its category is
 unavailable. The product write and its audit event commit together.
 
+## Administrator product images
+
+Use the Images action on an existing product to upload one JPEG, PNG, or WebP
+at a time (up to 5 MiB and eight images per product). Alternative text is
+optional. Moving an image to the first position makes it the storefront cover.
+Removal requires confirmation. All gallery edits take effect immediately.
+
+| Method and path                                     | Behavior                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------- |
+| `GET /api/v1/admin/products/:id/images`             | Returns ordered images and a gallery revision                   |
+| `POST /api/v1/admin/products/:id/images`            | Accepts multipart `image`, `altText`, and `revision` fields     |
+| `PUT /api/v1/admin/products/:id/images/order`       | Accepts `{ revision, ids }` with the full ordered image ID list |
+| `DELETE /api/v1/admin/products/:id/images/:imageId` | Accepts `{ revision }` and removes the selected image           |
+| `GET /api/v1/media/products/:filename`              | Serves a referenced uploaded image by its generated filename    |
+
+Gallery mutations require the administrator role and return the updated image
+list and revision. A stale revision returns `409`. The first image is primary;
+positions and audit records are saved transactionally. Raw uploads are limited
+and validated by MIME signature, size, and filename extension before storage.
+Files are generated under `app/backend/uploads/product-images/`, outside source
+control. The browser never supplies a storage path. Removing a reference removes
+the managed file once it is unreferenced; seed artwork is not deleted. The API
+logs cleanup failures without exposing internal paths. Back up the media
+directory with the database if you want to preserve local uploaded products.
+
 ## API foundation
 
 `GET /api/v1/health` returns process liveness:
@@ -273,8 +298,10 @@ count.
 
 The storefront reads the catalog API at request time. Product images use the
 database storage key. Two development seed keys resolve to existing bundled
-artwork. Non-seed keys resolve under `app/frontend/public/images/catalog/` and
-the card shows a placeholder when the file is absent. The offers section shows
+artwork. Uploaded keys (`uploads/<generated-filename>`) use the same-origin
+`/images/catalog/media/:filename` route, which proxies the controlled API media
+endpoint for Next.js image optimization. Other catalog keys resolve under
+`app/frontend/public/images/catalog/`. Cards show a placeholder when an image is absent. The offers section shows
 its empty state until the catalog has discount data.
 
 Product and category pages use `/products/[slug]` and `/categories/[slug]`.

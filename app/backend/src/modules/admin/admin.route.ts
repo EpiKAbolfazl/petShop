@@ -9,17 +9,24 @@ import {
   commentModerationBody,
 } from './admin.validation.ts';
 import { createAdminProductRouter } from './products/admin-product.route.ts';
+import { createAdminProductImageRouter } from './products/admin-product-image.route.ts';
+import type { AdminProductImageService } from './products/admin-product-image.service.ts';
 import type { AdminProductService } from './products/admin-product.service.ts';
 
 export function createAdminRouter(
   service: AdminService,
   products: AdminProductService,
   authenticate: RequestHandler,
+  images: AdminProductImageService,
 ) {
   const router = Router();
   const controller = new AdminController(service);
 
   router.use(authenticate, requireRole('admin'));
+  router.use(
+    '/products/:productId/images',
+    createAdminProductImageRouter(images),
+  );
   router.use('/products', createAdminProductRouter(products));
   router.get('/overview', controller.overview);
   router.get(

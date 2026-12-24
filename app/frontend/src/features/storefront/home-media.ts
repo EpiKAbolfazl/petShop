@@ -25,5 +25,7 @@ export function catalogImage(storageKey: string) {
   if (!/^(?:[\w-]+\/)*[\w-]+\.(?:jpe?g|png|webp)$/i.test(storageKey)) {
     return null;
   }
+  if (storageKey.startsWith('uploads/'))
+    return `/images/catalog/media/${storageKey.slice('uploads/'.length)}`;
   return `/images/catalog/${storageKey}`;
 }

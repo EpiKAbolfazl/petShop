@@ -67,6 +67,26 @@ describe('apiRequest', () => {
     );
   });
 
+  it('sends multipart data without setting a manual content type', async () => {
+    const body = new FormData();
+    body.set(
+      'image',
+      new Blob(['fixture'], { type: 'image/png' }),
+      'fixture.png',
+    );
+    fetchMock.mockResolvedValue(
+      Response.json({ success: true, data: {}, meta: null }),
+    );
+    await apiRequest('/admin/products/example/images', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const options = fetchMock.mock.calls[0]?.[1];
+    expect(options?.body).toBe(body);
+    expect(new Headers(options?.headers).has('Content-Type')).toBe(false);
+  });
+
   it('uses the response header when the body lacks a request ID', async () => {
     fetchMock.mockResolvedValue(
       Response.json(

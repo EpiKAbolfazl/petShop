@@ -1,5 +1,8 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { LocalProductMedia } from '../app/backend/src/shared/storage/product-media.ts';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../app/backend/src/app.ts';
 import { parseEnvironment } from '../app/backend/src/config/environment.ts';
@@ -45,6 +48,14 @@ const config = parseEnvironment({
 const logger = createLogger(config.LOG_LEVEL);
 const pool = createDatabasePool(config, logger);
 
+let mediaDirectory: string | undefined;
+
+async function cleanup() {
+  await pool.end();
+  if (mediaDirectory)
+    await rm(mediaDirectory, { recursive: true, force: true });
+}
+
 try {
   await verifyDatabaseConnection(pool);
   await runMigrations(
@@ -56,7 +67,17 @@ try {
     fileURLToPath(new URL('../app/backend/seeds/', import.meta.url)),
   );
 
-  const server = createServer(createApp(config, logger, { pool }));
+  const root = fileURLToPath(
+    new URL('../app/backend/uploads/', import.meta.url),
+  );
+  await mkdir(root, { recursive: true });
+  mediaDirectory = await mkdtemp(join(root, 'e2e-'));
+  const server = createServer(
+    createApp(config, logger, {
+      pool,
+      productMedia: new LocalProductMedia(mediaDirectory),
+    }),
+  );
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(config.API_PORT, '127.0.0.1', resolve);
@@ -64,13 +85,13 @@ try {
 
   function handleShutdown() {
     server.close(() => {
-      void pool.end();
+      void cleanup();
     });
   }
 
   process.once('SIGINT', handleShutdown);
   process.once('SIGTERM', handleShutdown);
 } catch (error) {
-  await pool.end();
+  await cleanup();
   throw error;
 }

@@ -6,6 +6,8 @@ import type {
   AdminProduct,
   AdminProductDelete,
   AdminProductInput,
+  AdminProductImages,
+  AdminProductImageOrder,
   AdminProductSummary,
   AdminProductUpdate,
   AdminProductVisibility,
@@ -53,6 +55,37 @@ export function adminApi(client: QueryClient, userId: string) {
       ),
     product: async (id: string, signal: AbortSignal) =>
       (await request<AdminProduct>(`/admin/products/${id}`, { signal })).data,
+    productImages: async (id: string, signal: AbortSignal) =>
+      (
+        await request<AdminProductImages>(`/admin/products/${id}/images`, {
+          signal,
+        })
+      ).data,
+    uploadProductImage: (
+      id: string,
+      revision: string,
+      file: File,
+      altText: string,
+    ) => {
+      const body = new FormData();
+      body.set('revision', revision);
+      body.set('image', file);
+      body.set('altText', altText);
+      return request<AdminProductImages, FormData>(
+        `/admin/products/${id}/images`,
+        { method: 'POST', body },
+      );
+    },
+    reorderProductImages: (id: string, body: AdminProductImageOrder) =>
+      request<AdminProductImages, AdminProductImageOrder>(
+        `/admin/products/${id}/images/order`,
+        { method: 'PUT', body },
+      ),
+    removeProductImage: (id: string, imageId: string, revision: string) =>
+      request<AdminProductImages, { revision: string }>(
+        `/admin/products/${id}/images/${imageId}`,
+        { method: 'DELETE', body: { revision } },
+      ),
     createProduct: (body: AdminProductInput) =>
       request<AdminProduct, AdminProductInput>('/admin/products', {
         method: 'POST',

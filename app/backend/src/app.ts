@@ -42,9 +42,17 @@ import { createAdminRouter } from './modules/admin/admin.route.ts';
 import { AdminService } from './modules/admin/admin.service.ts';
 import { AdminProductService } from './modules/admin/products/admin-product.service.ts';
 
+import {
+  LocalProductMedia,
+  type ProductMediaStorage,
+} from './shared/storage/product-media.ts';
+import { AdminProductImageService } from './modules/admin/products/admin-product-image.service.ts';
+import { createProductMediaRouter } from './modules/admin/products/admin-product-image.route.ts';
+
 export interface AppDependencies {
   pool?: Pool;
   smsProvider?: SmsProvider;
+  productMedia?: ProductMediaStorage;
 }
 
 export function createApp(
@@ -123,12 +131,19 @@ export function createApp(
       tokenService,
       repository,
     );
+    const images = new AdminProductImageService(
+      dependencies.pool,
+      dependencies.productMedia ?? new LocalProductMedia(),
+      logger,
+    );
+    app.use('/api/v1/media/products', createProductMediaRouter(images));
     app.use(
       '/api/v1/admin',
       createAdminRouter(
         new AdminService(dependencies.pool),
         new AdminProductService(dependencies.pool),
         authenticate,
+        images,
       ),
     );
     app.use(

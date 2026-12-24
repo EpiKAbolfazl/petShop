@@ -11,7 +11,12 @@ import { Button, ButtonLink } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Pagination } from '../../components/ui/pagination';
 import { Badge, Card, type BadgeTone } from '../../components/ui/surfaces';
-import { adminCopy, adminProductCopy, customerCopy } from '../../content/fa';
+import {
+  adminCopy,
+  adminImageCopy,
+  adminProductCopy,
+  customerCopy,
+} from '../../content/fa';
 import { toman } from '../commerce/commerce-feedback';
 import {
   CustomerError,
@@ -25,6 +30,7 @@ import {
   ProductStateDialog,
 } from './admin-product-dialogs';
 import { useAdmin } from './admin-shell';
+import { ProductImagesDialog } from './admin-product-images';
 import {
   adminProductFilters,
   adminProductsHref,
@@ -43,7 +49,8 @@ const appearances: Record<
 
 type ProductDialog =
   | { kind: 'editor'; productId: string | null }
-  | { kind: 'visibility' | 'delete'; product: AdminProductSummary };
+  | { kind: 'visibility' | 'delete'; product: AdminProductSummary }
+  | { kind: 'images'; product: AdminProductSummary };
 
 function ProductFilters({ filters }: { filters: AdminProductFilters }) {
   const router = useRouter();
@@ -125,19 +132,19 @@ function ProductRows({
         className="sr-only xl:not-sr-only xl:table-header-group"
       >
         <tr role="row" className="text-sm text-text-secondary">
-          <th scope="col" className="w-[30%] px-4 py-3 text-start">
+          <th scope="col" className="w-[27%] px-4 py-3 text-start">
             {copy.productName}
           </th>
-          <th scope="col" className="w-[20%] px-4 py-3 text-start">
+          <th scope="col" className="w-[18%] px-4 py-3 text-start">
             {copy.price}
           </th>
-          <th scope="col" className="w-[16%] px-4 py-3 text-start">
+          <th scope="col" className="w-[14%] px-4 py-3 text-start">
             {copy.stock}
           </th>
           <th scope="col" className="w-[14%] px-4 py-3 text-start">
             {adminCopy.status}
           </th>
-          <th scope="col" className="w-[20%] px-4 py-3 text-start">
+          <th scope="col" className="w-[27%] px-4 py-3 text-start">
             {adminCopy.action}
           </th>
         </tr>
@@ -194,7 +201,7 @@ function ProductRows({
                 </div>
               </td>
               <td role="cell" className={cell}>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap xl:grid [&>.ui-button]:min-w-0 [&>.ui-button]:px-2">
                   <Button
                     variant="secondary"
                     onClick={() =>
@@ -202,6 +209,13 @@ function ProductRows({
                     }
                   >
                     {copy.edit}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    aria-label={adminImageCopy.actionFor(product.title)}
+                    onClick={() => onSelect({ kind: 'images', product })}
+                  >
+                    {adminImageCopy.action}
                   </Button>
                   <Button
                     variant="quiet"
@@ -340,7 +354,13 @@ export function AdminProductPanel({
           onSaved={handleSaved}
         />
       )}
-      {dialog && dialog.kind !== 'editor' && (
+      {dialog?.kind === 'images' && (
+        <ProductImagesDialog
+          product={dialog.product}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog && (dialog.kind === 'visibility' || dialog.kind === 'delete') && (
         <ProductStateDialog
           product={dialog.product}
           action={dialog.kind}

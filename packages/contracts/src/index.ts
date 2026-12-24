@@ -202,6 +202,22 @@ export interface AdminProduct extends AdminProductSummary {
   description: string;
 }
 
+export interface AdminProductImage extends CatalogImage {
+  id: string;
+  sortOrder: number;
+  isPrimary: boolean;
+}
+
+export interface AdminProductImages {
+  revision: string;
+  images: AdminProductImage[];
+}
+
+export interface AdminProductImageOrder {
+  revision: string;
+  ids: string[];
+}
+
 export interface AdminProductInput {
   title: string;
   slug: string;
