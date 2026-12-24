@@ -1,11 +1,8 @@
-import { authCopy } from '../../../content/fa';
-import { ProtectedAccount } from '../../../features/auth/protected-account';
+import { adminCopy } from '../../../content/fa';
+import { AdminOverviewPanel } from '../../../features/admin/admin-overview';
 
-export const metadata = {
-  title: authCopy.account.admin,
-  robots: { index: false },
-};
+export const metadata = { title: adminCopy.title };
 
 export default function AdminPage() {
-  return <ProtectedAccount path="/admin" />;
+  return <AdminOverviewPanel />;
 }

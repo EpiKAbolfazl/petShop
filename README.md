@@ -177,6 +177,53 @@ public catalog. A comment gets the verified-purchase badge if the customer had
 a delivered order containing the product at submission time. The administrator
 moderation interface is planned for Phase 11.
 
+## Administrator overview and comment moderation
+
+Sign in as the synthetic administrator to open `/admin`. The overview shows
+the number of products, active products with five or fewer units, orders
+awaiting confirmation, comments awaiting review, and recent moderation.
+Open `/admin/comments` to filter by status and product and review purchase
+verification. An optional moderation reason is visible to the comment author.
+
+The following authenticated API routes require the `admin` role:
+
+| Method and path                    | Behavior                                             |
+| ---------------------------------- | ---------------------------------------------------- |
+| `GET /api/v1/admin/overview`       | Returns operational counts and recent moderation     |
+| `GET /api/v1/admin/comments`       | Filters with `status`, `product`, `page`, `pageSize` |
+| `PATCH /api/v1/admin/comments/:id` | Accepts `{ status, revision, reason? }`              |
+
+The product filter matches a title substring or a product ID. Valid decisions
+are pending to approved or rejected, and approved to hidden. The request uses
+the revision from the moderation list so an edited comment must be reviewed
+again. The API returns `409` for stale revisions and invalid transitions.
+Successful decisions and their audit records are saved in one transaction.
+
+## Administrator product management
+
+Open `/admin/products` to search by title or slug, filter by status, add and
+edit products, or change storefront visibility. New products are published in
+the selected public category. Confirming soft deletion moves the product to
+the deleted status and hides it from the storefront. Its inventory and order
+history are preserved. The deleted filter reveals the product for restoration.
+
+The following API routes require the `admin` role:
+
+| Method and path                               | Behavior                                            |
+| --------------------------------------------- | --------------------------------------------------- |
+| `GET /api/v1/admin/products`                  | Filters with `q`, `status`, `page`, and `pageSize`  |
+| `GET /api/v1/admin/products/:id`              | Returns the product fields and current revision     |
+| `POST /api/v1/admin/products`                 | Creates a product in a public category              |
+| `PUT /api/v1/admin/products/:id`              | Updates editable fields against the given revision  |
+| `PATCH /api/v1/admin/products/:id/visibility` | Accepts `{ isActive, revision }`                    |
+| `DELETE /api/v1/admin/products/:id`           | Soft-deletes with a JSON body containing `revision` |
+
+Product fields are `title`, `slug`, `categoryId`, `description`, `priceToman`
+(a decimal integer string), `stockQuantity` (an integer), and `isFeatured`.
+Updates, visibility changes, and soft deletion return `409` for stale revisions. Publishing
+also returns `409` if an active product uses the slug or its category is
+unavailable. The product write and its audit event commit together.
+
 ## API foundation
 
 `GET /api/v1/health` returns process liveness:
@@ -266,8 +313,8 @@ mobile verification with fake SMS, login, logout, protected entry points,
 password recovery, and customer profile, address, and favorite flows. It also
 covers category and product navigation, search and filters, public feedback,
 canonical metadata, and 404 responses. Feedback tests cover comment moderation
-visibility, verified purchases, and managing comments and ratings on desktop
-and mobile. The default command starts a fresh test API for each browser
+visibility, verified purchases, managing comments and ratings, and the
+administrator moderation queue on desktop and mobile. The default command starts a fresh test API for each browser
 project so authentication rate limits apply independently. Pass
 `-- --project=desktop` or `-- --project=mobile` to run a single project.
 

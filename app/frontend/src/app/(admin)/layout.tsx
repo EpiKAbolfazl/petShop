@@ -1,1 +1,8 @@
-export { AuthPageLayout as default } from '../../features/auth/auth-card';
+import type { ReactNode } from 'react';
+import { AdminShell } from '../../features/admin/admin-shell';
+
+export const metadata = { robots: { index: false } };
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return <AdminShell>{children}</AdminShell>;
+}

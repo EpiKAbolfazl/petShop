@@ -224,6 +224,7 @@
 
   .ui-modal > p {
     margin-block-end: 1rem;
+    overflow-wrap: anywhere;
     color: var(--color-text-secondary);
   }
 

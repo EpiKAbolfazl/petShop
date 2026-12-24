@@ -12,7 +12,7 @@ import { Button } from './button';
 
 type ModalProps = {
   title: string;
-  description?: string;
+  description?: ReactNode;
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;

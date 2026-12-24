@@ -1,31 +1,16 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { loadEnvFile } from 'node:process';
-import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { Pool } from 'pg';
 import { hashPassword } from '../app/backend/src/shared/security/password.ts';
 import {
+  adminCopy,
   authCopy,
   customerCopy,
+  feedbackCopy,
   productCopy,
   reviewCopy,
 } from '../app/frontend/src/content/fa.ts';
 
-function openTestPool() {
-  if (!process.env.TEST_DATABASE_URL) {
-    loadEnvFile(fileURLToPath(new URL('../app/backend/.env', import.meta.url)));
-  }
-  const databaseUrl = process.env.TEST_DATABASE_URL;
-  if (
-    !databaseUrl ||
-    !decodeURIComponent(new URL(databaseUrl).pathname).endsWith('_test')
-  ) {
-    throw new Error(
-      'Feedback fixtures require an isolated database ending in _test.',
-    );
-  }
-  return new Pool({ connectionString: databaseUrl });
-}
+import { openTestPool } from './test-database.ts';
 
 async function checkFeedbackLayout(
   page: Page,
@@ -232,6 +217,202 @@ test('submits pending feedback, publishes verified purchases, and manages commen
     await expect(
       page.getByRole('heading', { name: reviewCopy.title }),
     ).toBeFocused();
+  } finally {
+    try {
+      await pool.query(
+        'UPDATE categories SET is_active = false WHERE id = $1',
+        [categoryId],
+      );
+    } finally {
+      await pool.end();
+    }
+  }
+});
+
+test('administrator approves, hides, and rejects comments from the review queue', async ({
+  page,
+}, testInfo) => {
+  const pool = openTestPool();
+  const productId = randomUUID();
+  const categoryId = randomUUID();
+  const adminId = randomUUID();
+  const customers = [randomUUID(), randomUUID()];
+  const mobile = '0986' + String(randomInt(10_000_000)).padStart(7, '0');
+  const password = 'ModerationFixture2031!';
+  const title = `Moderation Fixture ${productId.slice(0, 8)}`;
+  const publishedContent = 'Verified purchase for review.';
+  const rejectedContent = 'Second comment for review.';
+  try {
+    await pool.query(
+      'INSERT INTO categories(id, name, slug, sort_order) VALUES ($1::uuid, $2, $1::uuid::text, 9999)',
+      [categoryId, 'Moderation Fixture'],
+    );
+    await pool.query(
+      `INSERT INTO products(id, category_id, title, slug, price_amount, stock_quantity)
+       VALUES ($1::uuid, $2, $3, $1::uuid::text, 12000, 2)`,
+      [productId, categoryId, title],
+    );
+    await pool.query(
+      `INSERT INTO users (id, mobile, password_hash, role, mobile_verified_at)
+       VALUES ($1, $2, $3, 'admin', now()),
+              ($4, $5, 'non-login-moderation-fixture', 'customer', now()),
+              ($6, $7, 'non-login-moderation-fixture', 'customer', now())`,
+      [
+        adminId,
+        mobile,
+        await hashPassword(password),
+        customers[0],
+        '0986' + String(randomInt(10_000_000)).padStart(7, '0'),
+        customers[1],
+        '0986' + String(randomInt(10_000_000)).padStart(7, '0'),
+      ],
+    );
+    await pool.query(
+      `INSERT INTO comments (product_id, user_id, content, is_verified_purchase)
+       VALUES ($1, $2, $3, true), ($1, $4, $5, false)`,
+      [
+        productId,
+        customers[0],
+        publishedContent,
+        customers[1],
+        rejectedContent,
+      ],
+    );
+
+    let overviewRequests = 0;
+    const overviewApi = '**/api/v1/admin/overview';
+    await page.route(overviewApi, (route) => {
+      overviewRequests += 1;
+      return route.abort('failed');
+    });
+    const returnPath = `/admin/comments?status=approved&product=${productId}&page=2`;
+    await page.goto(returnPath);
+    await expect(page).toHaveURL(
+      `/login?returnTo=${encodeURIComponent(returnPath)}`,
+    );
+    await page.getByLabel(authCopy.identifier).fill(mobile);
+    await page.getByLabel(new RegExp(`^${authCopy.password}`)).fill(password);
+    await page
+      .getByRole('button', { name: authCopy.login.submit, exact: true })
+      .click();
+    await expect(page).toHaveURL(returnPath);
+    await expect(
+      page.getByRole('heading', { name: adminCopy.comments }),
+    ).toBeVisible();
+    const productFilter = page.getByLabel(adminCopy.searchProduct);
+    const statusFilter = page.getByRole('combobox', { name: adminCopy.status });
+    await expect(productFilter).toHaveValue(productId);
+    await expect(statusFilter).toHaveValue('approved');
+    const emptyResult = page
+      .getByRole('status')
+      .filter({ hasText: adminCopy.noComments });
+    await expect(emptyResult).toBeVisible();
+    expect(overviewRequests).toBe(0);
+
+    await page.getByRole('link', { name: adminCopy.overview }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      feedbackCopy.error.description,
+    );
+    expect(overviewRequests).toBeGreaterThan(0);
+    await page
+      .getByRole('navigation', { name: adminCopy.navigation })
+      .getByRole('link', { name: adminCopy.comments })
+      .click();
+    await expect(page).toHaveURL('/admin/comments');
+
+    await productFilter.fill(`No result for ${productId}`);
+    await productFilter.press('Enter');
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('product') === `No result for ${productId}`,
+    );
+    await expect(emptyResult).toBeVisible();
+    await expect(productFilter).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL('/admin/comments');
+    await expect(productFilter).toHaveValue('');
+    await expect(statusFilter).toHaveValue('pending');
+    await productFilter.fill(title);
+    await productFilter.press('Enter');
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: adminCopy.commentResults('۲') }),
+    ).toBeAttached();
+    await expect(productFilter).toBeFocused();
+    await page.unroute(overviewApi);
+
+    const published = page
+      .getByRole('row')
+      .filter({ hasText: publishedContent });
+    const rejected = page.getByRole('row').filter({ hasText: rejectedContent });
+    await expect(
+      published.getByText(productCopy.verifiedPurchase, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      rejected.getByText(adminCopy.unverifiedPurchase, { exact: true }),
+    ).toBeVisible();
+    await checkFeedbackLayout(page, testInfo, 'admin-comments');
+    await published
+      .getByRole('button', { name: adminCopy.actions.approved })
+      .press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(publishedContent)).toBeVisible();
+    await dialog
+      .getByLabel(adminCopy.reason)
+      .fill('Verified fixture moderation.');
+    await dialog
+      .getByRole('button', { name: adminCopy.actions.approved })
+      .click();
+    await expect(page.getByText(adminCopy.saved.approved)).toBeFocused();
+    await expect(published).toHaveCount(0);
+
+    await rejected
+      .getByRole('button', { name: adminCopy.actions.rejected })
+      .click();
+    await dialog
+      .getByRole('button', { name: adminCopy.actions.rejected })
+      .click();
+    await expect(page.getByText(adminCopy.saved.rejected)).toBeVisible();
+    await expect(page.getByText(adminCopy.noComments)).toBeVisible();
+
+    const storefront = await page.context().newPage();
+    const productPath = `/products/${productId}#reviews`;
+    await storefront.goto(productPath);
+    await expect(storefront.getByText(publishedContent)).toBeVisible();
+    await expect(storefront.getByText(rejectedContent)).toHaveCount(0);
+
+    await statusFilter.selectOption('approved');
+    await page.getByRole('button', { name: adminCopy.applyFilters }).click();
+    await expect(
+      published.getByText('Verified fixture moderation.'),
+    ).toBeVisible();
+    await published
+      .getByRole('button', { name: adminCopy.actions.hidden })
+      .click();
+    await expect(
+      dialog.getByText(adminCopy.confirmations.hidden(title)),
+    ).toBeVisible();
+    await dialog
+      .getByRole('button', { name: adminCopy.actions.hidden })
+      .click();
+    await expect(page.getByText(adminCopy.saved.hidden)).toBeVisible();
+    await storefront.reload();
+    await expect(storefront.getByText(publishedContent)).toHaveCount(0);
+    await storefront.close();
+
+    await page.getByRole('link', { name: adminCopy.overview }).click();
+    await expect(
+      page.getByRole('heading', { name: adminCopy.overview }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ hasText: title })
+        .getByText(reviewCopy.commentStatus.hidden, { exact: true }),
+    ).toBeVisible();
+    await checkFeedbackLayout(page, testInfo, 'admin-overview');
+    await page.getByRole('button', { name: authCopy.account.signOut }).click();
+    await expect(page).toHaveURL('/login?returnTo=%2Fadmin');
   } finally {
     try {
       await pool.query(

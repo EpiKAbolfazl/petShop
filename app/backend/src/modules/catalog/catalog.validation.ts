@@ -12,7 +12,7 @@ const slug = (max: number) =>
     .max(max)
     .regex(/^[\p{L}\p{M}\p{N}\u200c_-]+$/u);
 
-const toman = z
+export const tomanSchema = z
   .string()
   .regex(/^\d{1,19}$/)
   .pipe(
@@ -23,7 +23,8 @@ const toman = z
 
 export const categoryQuerySchema = paginationSchema;
 export const categoryParamsSchema = z.object({ slug: slug(140) });
-export const productParamsSchema = z.object({ slug: slug(260) });
+export const productSlugSchema = slug(260);
+export const productParamsSchema = z.object({ slug: productSlugSchema });
 
 const productFilters = z.strictObject({
   ...paginationFields,
@@ -48,8 +49,8 @@ const productFilters = z.strictObject({
     )
     .optional(),
   availability: z.enum(['in-stock', 'out-of-stock']).optional(),
-  minPrice: toman.optional(),
-  maxPrice: toman.optional(),
+  minPrice: tomanSchema.optional(),
+  maxPrice: tomanSchema.optional(),
   minRating: z
     .string()
     .regex(/^[1-5](?:\.\d)?$/)

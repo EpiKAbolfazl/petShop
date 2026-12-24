@@ -104,4 +104,30 @@ describe('authentication input and error handling', () => {
     );
     expect(result.message).toContain('۰۱:۰۲');
   });
+
+  it('preserves only valid moderation filters in the sign-in destination', () => {
+    const route = '/admin/comments';
+    const filters = new URLSearchParams({
+      status: 'approved',
+      product: 'Persian & Latin',
+      page: '2',
+    });
+    expect(safeReturnPath(`${route}?${filters}`)).toBe(`${route}?${filters}`);
+    expect(safeReturnPath(route + '?status=all&page=1')).toBe(
+      route + '?status=all&page=1',
+    );
+    for (const search of [
+      'status=deleted',
+      'status=approved&status=hidden',
+      'product=%00',
+      'product=' + 'x'.repeat(241),
+      'page=0',
+      'page=1.5',
+      'page=9007199254740992',
+      'page=2&next=//example.test',
+      'page=2#other',
+    ]) {
+      expect(safeReturnPath(`${route}?${search}`)).toBeUndefined();
+    }
+  });
 });

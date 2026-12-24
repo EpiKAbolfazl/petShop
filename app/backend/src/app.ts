@@ -38,6 +38,9 @@ import { CartService } from './modules/carts/cart.service.ts';
 import { OrderRepository } from './modules/orders/order.repository.ts';
 import { createOrderRouter } from './modules/orders/order.route.ts';
 import { OrderService } from './modules/orders/order.service.ts';
+import { createAdminRouter } from './modules/admin/admin.route.ts';
+import { AdminService } from './modules/admin/admin.service.ts';
+import { AdminProductService } from './modules/admin/products/admin-product.service.ts';
 
 export interface AppDependencies {
   pool?: Pool;
@@ -119,6 +122,14 @@ export function createApp(
     const authenticate = createAuthenticationMiddleware(
       tokenService,
       repository,
+    );
+    app.use(
+      '/api/v1/admin',
+      createAdminRouter(
+        new AdminService(dependencies.pool),
+        new AdminProductService(dependencies.pool),
+        authenticate,
+      ),
     );
     app.use(
       '/api/v1/users/me',

@@ -184,6 +184,47 @@ export interface CatalogProductDetails extends CatalogProduct {
   ratingDistribution: [number, number, number, number, number];
 }
 
+export type AdminProductStatus = 'active' | 'inactive' | 'deleted';
+
+export interface AdminProductSummary {
+  id: string;
+  title: string;
+  slug: string;
+  category: { id: string; name: string; isAvailable: boolean };
+  priceToman: string;
+  stockQuantity: number;
+  status: AdminProductStatus;
+  isFeatured: boolean;
+  revision: string;
+}
+
+export interface AdminProduct extends AdminProductSummary {
+  description: string;
+}
+
+export interface AdminProductInput {
+  title: string;
+  slug: string;
+  categoryId: string;
+  description: string;
+  priceToman: string;
+  stockQuantity: number;
+  isFeatured: boolean;
+}
+
+export interface AdminProductUpdate extends AdminProductInput {
+  revision: string;
+}
+
+export interface AdminProductVisibility {
+  isActive: boolean;
+  revision: string;
+}
+
+export interface AdminProductDelete {
+  revision: string;
+}
+
 export interface CatalogProductComment {
   id: string;
   content: string;
@@ -203,9 +244,38 @@ export interface RatingInput {
   score: number;
 }
 
+export type CommentStatus = 'pending' | 'approved' | 'rejected' | 'hidden';
+export type ModeratedCommentStatus = Exclude<CommentStatus, 'pending'>;
+
 export interface CustomerComment extends CatalogProductComment {
-  status: 'pending' | 'approved' | 'rejected' | 'hidden';
+  status: CommentStatus;
   moderationReason: string | null;
+}
+
+export interface AdminComment extends CustomerComment {
+  product: Pick<FeedbackProduct, 'id' | 'title'>;
+  authorUsername: string | null;
+  moderatedAt: string | null;
+  revision: string;
+}
+
+export interface CommentModerationInput {
+  status: ModeratedCommentStatus;
+  reason?: string;
+  revision: string;
+}
+
+export interface AdminOverview {
+  productCount: number;
+  lowStockProductCount: number;
+  pendingOrderCount: number;
+  pendingCommentCount: number;
+  recentModeration: {
+    id: string;
+    productTitle: string;
+    status: ModeratedCommentStatus;
+    createdAt: string;
+  }[];
 }
 
 export interface CustomerRating {

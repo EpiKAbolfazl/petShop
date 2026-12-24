@@ -1,6 +1,14 @@
 import { authCopy } from '../../content/fa';
 import { ApiError } from '../../lib/api/client';
 import {
+  adminCommentsReturnPath,
+  type AdminCommentsPath,
+} from '../admin/comment-filters';
+import {
+  adminProductsReturnPath,
+  type AdminProductsPath,
+} from '../admin/product-filters';
+import {
   parsePurchaseQuantity,
   productPath,
 } from '../storefront/catalog-paths';
@@ -148,6 +156,8 @@ export type ProtectedPath =
   | OrderReturnPath
   | '/cart'
   | '/checkout'
+  | AdminCommentsPath
+  | AdminProductsPath
   | '/admin';
 
 export type ReturnPath = ProtectedPath | `/products/${string}`;
@@ -161,11 +171,15 @@ export function safeReturnPath(
     value === '/account/favorites' ||
     value === '/cart' ||
     value === '/checkout' ||
+    value === '/admin/comments' ||
     value === '/admin'
   )
     return value;
   if (typeof value !== 'string') return;
   if (isOrderPath(value) || isFeedbackPath(value)) return value;
+  const adminPath =
+    adminCommentsReturnPath(value) ?? adminProductsReturnPath(value);
+  if (adminPath) return adminPath;
   const product =
     /^\/products\/([^?#]+)(?:\?quantity=([0-9]+))?(#reviews)?$/.exec(value);
   if (!product?.[1]) return;

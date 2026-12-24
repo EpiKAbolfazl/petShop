@@ -120,6 +120,409 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
   const createAddress = (as: Awaited<ReturnType<typeof identity>>) =>
     as.post('/api/v1/users/me/addresses').send(addressInput).expect(201);
 
+  it('creates and edits products with validated catalog fields and server-only authorization', async () => {
+    const [admin, buyer] = await Promise.all([identity('admin'), identity()]);
+    const categoryId = randomUUID();
+    const privateCategory = randomUUID();
+    const hiddenChild = randomUUID();
+    await pool.query(
+      `INSERT INTO categories(id, name, slug, is_active, parent_id)
+       VALUES ($1, 'Product Fixture', $1::uuid::text, true, NULL),
+         ($2, 'Hidden Fixture', $2::uuid::text, false, NULL),
+         ($3, 'Hidden Descendant', $3::uuid::text, true, $2)`,
+      [categoryId, privateCategory, hiddenChild],
+    );
+    const path = '/api/v1/admin/products';
+    const search = randomUUID();
+    const input = {
+      title: `Fixture Product ${search} %_`,
+      slug: `fixture-${search}`,
+      description: '  Product notes.  ',
+      categoryId,
+      priceToman: '9223372036854775807',
+      stockQuantity: 4,
+      isFeatured: true,
+    };
+
+    await request(app).get(path).expect(401);
+    await buyer.get(path).expect(403);
+    await buyer.post(path).send(input).expect(403);
+    await admin.get(path + '?status=unknown').expect(400);
+    for (const invalid of [
+      { priceToman: '9223372036854775808' },
+      { priceToman: '-1' },
+      { priceToman: 10 },
+      { stockQuantity: 2147483648 },
+      { stockQuantity: 0.5 },
+      { slug: '../fixture' },
+      { title: '  ' },
+      { ratingAverage: 5 },
+    ]) {
+      await admin
+        .post(path)
+        .send({ ...input, ...invalid })
+        .expect(400);
+    }
+    await admin
+      .post(path)
+      .send({ ...input, categoryId: hiddenChild })
+      .expect(409);
+    const submissions = await Promise.all([
+      admin.post(path).send(input),
+      admin.post(path).send({ ...input, slug: input.slug.toUpperCase() }),
+    ]);
+    expect(submissions.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const created = submissions.find(({ status }) => status === 201)!;
+    const conflict = submissions.find(({ status }) => status === 409)!;
+    expect(conflict.body.error.code).toBe('PRODUCT_SLUG_CONFLICT');
+    const item = created.body.data;
+    expect(item).toMatchObject({
+      category: { id: categoryId, isAvailable: true },
+      title: input.title,
+      stockQuantity: 4,
+      priceToman: input.priceToman,
+      isFeatured: true,
+      description: 'Product notes.',
+      status: 'active',
+    });
+    const detailPath = `${path}/${item.id}`;
+    await buyer
+      .put(detailPath)
+      .send({ ...input, revision: item.revision })
+      .expect(403);
+    await buyer
+      .patch(detailPath + '/visibility')
+      .send({ isActive: false, revision: item.revision })
+      .expect(403);
+    const publicPath = `/api/v1/products/${input.slug}`;
+    const publicProduct = await request(app).get(publicPath).expect(200);
+    expect(publicProduct.body.data.priceToman).toBe(input.priceToman);
+
+    const edited = await admin
+      .put(detailPath)
+      .send({
+        ...input,
+        priceToman: '15000',
+        stockQuantity: 0,
+        revision: item.revision,
+      })
+      .expect(200);
+    expect(edited.body.data).toMatchObject({
+      priceToman: '15000',
+      stockQuantity: 0,
+      status: 'active',
+    });
+    await admin
+      .put(detailPath)
+      .send({ ...input, revision: item.revision })
+      .expect(409);
+    const page = await admin
+      .get(path)
+      .query({ q: '%_', status: 'active', pageSize: 1 })
+      .expect(200);
+    expect(page.body.meta).toMatchObject({ totalItems: 1, totalPages: 1 });
+    expect(page.body.data).toMatchObject([
+      { id: item.id, priceToman: '15000' },
+    ]);
+    expect(
+      (
+        await admin
+          .get(path)
+          .query({ q: search, page: 2, pageSize: 1 })
+          .expect(200)
+      ).body.data,
+    ).toEqual([]);
+    expect(
+      (await request(app).get(publicPath).expect(200)).body.data,
+    ).toMatchObject({
+      priceToman: '15000',
+      isInStock: false,
+    });
+    const audit = await pool.query(
+      'SELECT action, metadata, request_id FROM audit_logs WHERE resource_type = $1 AND resource_id = $2 ORDER BY created_at',
+      ['product', item.id],
+    );
+    expect(audit.rows).toMatchObject([
+      {
+        action: 'product.created',
+        request_id: created.headers['x-request-id'],
+      },
+      {
+        action: 'product.updated',
+        request_id: edited.headers['x-request-id'],
+        metadata: {
+          from: { priceToman: input.priceToman, stockQuantity: 4 },
+          to: { priceToman: '15000', stockQuantity: 0 },
+        },
+      },
+    ]);
+  });
+
+  it('deactivates and restores products while resolving slug and legacy state conflicts', async () => {
+    const admin = await identity('admin');
+    const id = await product(8);
+    const path = `/api/v1/admin/products/${id}`;
+    const visibility = path + '/visibility';
+    const publicPath = `/api/v1/products/${id}`;
+    const current = (await admin.get(path).expect(200)).body.data;
+    const deactivate = await admin
+      .patch(visibility)
+      .send({ isActive: false, revision: current.revision })
+      .expect(200);
+    const hidden = deactivate.body.data;
+    expect(hidden.status).toBe('inactive');
+    await request(app).get(publicPath).expect(404);
+    await admin
+      .patch(visibility)
+      .send({ isActive: true, revision: current.revision })
+      .expect(409);
+    const input = {
+      title: current.title,
+      categoryId: current.category.id,
+      slug: current.slug,
+      description: current.description,
+      priceToman: current.priceToman,
+      stockQuantity: current.stockQuantity,
+      isFeatured: current.isFeatured,
+    };
+    await admin.post('/api/v1/admin/products').send(input).expect(201);
+    const collision = await admin
+      .patch(visibility)
+      .send({ isActive: true, revision: hidden.revision })
+      .expect(409);
+    expect(collision.body.error.code).toBe('PRODUCT_SLUG_CONFLICT');
+    const newSlug = `restored-${id}`;
+    const renamed = (
+      await admin
+        .put(path)
+        .send({ ...input, slug: newSlug, revision: hidden.revision })
+        .expect(200)
+    ).body.data;
+    await pool.query('UPDATE categories SET is_active = false WHERE id = $1', [
+      input.categoryId,
+    ]);
+    const category = await admin
+      .patch(visibility)
+      .send({ isActive: true, revision: renamed.revision })
+      .expect(409);
+    expect(category.body.error.code).toBe('PRODUCT_CATEGORY_UNAVAILABLE');
+    await pool.query('UPDATE categories SET is_active = true WHERE id = $1', [
+      input.categoryId,
+    ]);
+    const softDeleted = await admin
+      .delete(path)
+      .send({ revision: renamed.revision })
+      .expect(200);
+    expect(softDeleted.body.data).toMatchObject({ id, status: 'deleted' });
+    const deleted = (
+      await admin
+        .get('/api/v1/admin/products')
+        .query({ status: 'deleted', q: newSlug })
+        .expect(200)
+    ).body.data[0];
+    expect(deleted).toMatchObject({ id, status: 'deleted' });
+    const restored = await admin
+      .patch(visibility)
+      .send({ isActive: true, revision: deleted.revision })
+      .expect(200);
+    expect(restored.body.data).toMatchObject({
+      id,
+      status: 'active',
+      stockQuantity: 8,
+    });
+    expect(
+      (await request(app).get(`/api/v1/products/${newSlug}`).expect(200)).body
+        .data.id,
+    ).toBe(id);
+    const audit = await pool.query(
+      `SELECT action FROM audit_logs WHERE resource_id = $1 AND action IN ('product.deactivated', 'product.restored') ORDER BY created_at`,
+      [id],
+    );
+    expect(audit.rows).toEqual([
+      { action: 'product.deactivated' },
+      { action: 'product.restored' },
+    ]);
+  });
+
+  it('soft deletes a product once, preserves its order and stock, and restores the same record', async () => {
+    const [admin, buyer, id] = await Promise.all([
+      identity('admin'),
+      identity(),
+      product(5),
+    ]);
+    const path = `/api/v1/admin/products/${id}`;
+    const publicPath = `/api/v1/products/${id}`;
+    const original = (await admin.get(path).expect(200)).body.data;
+    const input = { revision: original.revision };
+    await request(app)
+      .delete(path)
+      .set('Origin', origin)
+      .send(input)
+      .expect(401);
+    await buyer.delete(path).send(input).expect(403);
+    await admin.delete(path).send({}).expect(400);
+    await admin
+      .delete(path)
+      .send({ ...input, hardDelete: true })
+      .expect(400);
+    await admin
+      .delete('/api/v1/admin/products/' + randomUUID())
+      .send(input)
+      .expect(404);
+    await request(app).get(publicPath).expect(200);
+
+    const address = await createAddress(buyer);
+    const addressId = address.body.data.id;
+    const added = await buyer
+      .post(cart + '/items')
+      .send({ productId: id, quantity: 2 })
+      .expect(200);
+    const order = await buyer
+      .post(orders)
+      .set('Idempotency-Key', randomUUID())
+      .send({ addressId, cartVersion: added.body.data.version })
+      .expect(201);
+    const orderPath = `${orders}/${order.body.data.id}`;
+    const orderBefore = (await buyer.get(orderPath).expect(200)).body.data;
+    const nextCart = await buyer
+      .post(cart + '/items')
+      .send({ productId: id, quantity: 1 })
+      .expect(200);
+    const stale = await admin.delete(path).send(input).expect(409);
+    expect(stale.body.error.code).toBe('PRODUCT_CHANGED');
+
+    const latest = (await admin.get(path).expect(200)).body.data;
+    const attempts = await Promise.all([
+      admin.delete(path).send({ revision: latest.revision }),
+      admin.delete(path).send({ revision: latest.revision }),
+    ]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const deletion = attempts.find(({ status }) => status === 200)!;
+    const deleted = deletion.body.data;
+    expect(deleted).toMatchObject({ id, status: 'deleted', stockQuantity: 3 });
+    expect(deleted.revision).not.toBe(latest.revision);
+    const {
+      rows: [stored],
+    } = await pool.query(
+      'SELECT is_active, deleted_at FROM products WHERE id = $1',
+      [id],
+    );
+    expect(stored).toMatchObject({
+      is_active: false,
+      deleted_at: expect.any(Date),
+    });
+    expect(
+      (
+        await admin
+          .delete(path)
+          .send({ revision: deleted.revision })
+          .expect(200)
+      ).body.data,
+    ).toEqual(deleted);
+    const audit = await pool.query(
+      `SELECT request_id, metadata FROM audit_logs
+       WHERE resource_id = $1 AND action = 'product.deleted'`,
+      [id],
+    );
+    expect(audit.rows).toMatchObject([
+      {
+        request_id: deletion.headers['x-request-id'],
+        metadata: {
+          from: { status: 'active', stockQuantity: 3 },
+          to: { status: 'deleted', stockQuantity: 3 },
+        },
+      },
+    ]);
+
+    expect(
+      (
+        await admin
+          .get('/api/v1/admin/products')
+          .query({ q: id, status: 'deleted' })
+          .expect(200)
+      ).body.data,
+    ).toMatchObject([{ id, status: 'deleted' }]);
+    await request(app).get(publicPath).expect(404);
+    expect((await buyer.get(orderPath).expect(200)).body.data).toEqual(
+      orderBefore,
+    );
+    expect((await buyer.get(cart).expect(200)).body.data.items).toMatchObject([
+      { productId: id, quantity: 1, isAvailable: false, availableQuantity: 0 },
+    ]);
+    await buyer
+      .post(orders)
+      .set('Idempotency-Key', randomUUID())
+      .send({ addressId, cartVersion: nextCart.body.data.version })
+      .expect(409);
+    expect(await stock(id)).toBe(3);
+
+    const restored = await admin
+      .patch(path + '/visibility')
+      .send({ isActive: true, revision: deleted.revision })
+      .expect(200);
+    expect(restored.body.data).toMatchObject({
+      id,
+      status: 'active',
+      stockQuantity: 3,
+    });
+    await admin.delete(path).send({ revision: deleted.revision }).expect(409);
+    await request(app).get(publicPath).expect(200);
+  });
+
+  it('rejects a product edit opened before checkout consumed stock and keeps order snapshots', async () => {
+    const [admin, buyer, id] = await Promise.all([
+      identity('admin'),
+      identity(),
+      product(3),
+    ]);
+    const path = `/api/v1/admin/products/${id}`;
+    const original = (await admin.get(path).expect(200)).body.data;
+    const address = await createAddress(buyer);
+    const added = await buyer
+      .post(cart + '/items')
+      .send({ productId: id, quantity: 1 })
+      .expect(200);
+    const order = await buyer
+      .post(orders)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        addressId: address.body.data.id,
+        cartVersion: added.body.data.version,
+      })
+      .expect(201);
+    const update = {
+      title: 'Updated after checkout',
+      categoryId: original.category.id,
+      description: original.description,
+      slug: original.slug,
+      priceToman: '200',
+      stockQuantity: original.stockQuantity,
+      isFeatured: original.isFeatured,
+    };
+    const stale = await admin
+      .put(path)
+      .send({ ...update, revision: original.revision })
+      .expect(409);
+    expect(stale.body.error.code).toBe('PRODUCT_CHANGED');
+    const latest = (await admin.get(path).expect(200)).body.data;
+    expect(latest.stockQuantity).toBe(2);
+    await admin
+      .put(path)
+      .send({
+        ...update,
+        stockQuantity: latest.stockQuantity,
+        revision: latest.revision,
+      })
+      .expect(200);
+    const snapshots = await pool.query(
+      'SELECT product_title, unit_price_amount::text FROM order_items WHERE order_id = $1',
+      [order.body.data.id],
+    );
+    expect(snapshots.rows).toEqual([
+      { product_title: original.title, unit_price_amount: original.priceToman },
+    ]);
+  });
+
   it('authorizes cart ownership, requires valid quantities and gives stock recovery data', async () => {
     const [buyer, other, admin, unverified, productId, privateProduct] =
       await Promise.all([
@@ -430,15 +833,26 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
     await other.put(path).send({ content: 'Foreign edit' }).expect(404);
     await other.delete(path).expect(404);
 
-    async function moderate(status: 'approved' | 'rejected' | 'hidden') {
-      await pool.query(
-        `UPDATE comments SET status = $2, moderation_reason = 'Fixture moderation',
-           moderated_at = now(), moderated_by_user_id = (SELECT id FROM users WHERE role = 'admin' LIMIT 1)
-         WHERE id = $1`,
-        [created.id, status],
+    async function moderate(
+      id: string,
+      status: 'approved' | 'rejected' | 'hidden',
+    ) {
+      const queue = await admin
+        .get(`/api/v1/admin/comments?product=${productId}`)
+        .expect(200);
+      const current = queue.body.data.find(
+        (item: { id: string }) => item.id === id,
       );
+      await admin
+        .patch(`/api/v1/admin/comments/${id}`)
+        .send({
+          status,
+          reason: '  Fixture moderation  ',
+          revision: current.revision,
+        })
+        .expect(200);
     }
-    await moderate('approved');
+    await moderate(created.id, 'approved');
     const published = await request(app).get(publicComments).expect(200);
     expect(published.body.data).toMatchObject([{ content: created.content }]);
     expect(published.body.data[0]).not.toHaveProperty('moderationReason');
@@ -460,28 +874,167 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
       (await request(app).get(publicComments).expect(200)).body.data,
     ).toEqual([]);
 
-    await moderate('approved');
-    await moderate('hidden');
+    await moderate(created.id, 'approved');
+    await moderate(created.id, 'hidden');
     await buyer
       .put(path)
       .send({ content: 'Cannot edit hidden feedback' })
       .expect(409);
-    await moderate('rejected');
+    const newComment = await buyer.post(comments).send(input).expect(201);
+    await moderate(newComment.body.data.id, 'rejected');
+    const rejectedPath = `${comments}/${newComment.body.data.id}`;
     const rejected = await buyer.get(comments).expect(200);
-    expect(rejected.body.data).toMatchObject([
-      { status: 'rejected', moderationReason: 'Fixture moderation' },
-    ]);
+    expect(rejected.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          status: 'rejected',
+          moderationReason: 'Fixture moderation',
+        }),
+        expect.objectContaining({
+          status: 'hidden',
+          moderationReason: 'Fixture moderation',
+        }),
+      ]),
+    );
     await buyer
-      .put(path)
+      .put(rejectedPath)
       .send({ content: 'Cannot edit rejected feedback' })
       .expect(409);
-    await buyer.delete(path).expect(409);
+    await buyer.delete(rejectedPath).expect(409);
     const replacement = await buyer.post(comments).send(input).expect(201);
     await buyer.delete(`${comments}/${replacement.body.data.id}`).expect(200);
-    expect((await buyer.get(comments).expect(200)).body.data).toHaveLength(1);
+    expect((await buyer.get(comments).expect(200)).body.data).toHaveLength(2);
     expect(
       (await buyer.get(state).expect(200)).body.data.activeCommentStatus,
     ).toBeNull();
+  });
+
+  it('protects the moderation queue and audits only successful decisions', async () => {
+    const [buyer, other, admin, productId, otherProduct] = await Promise.all([
+      identity(),
+      identity(),
+      identity('admin'),
+      product(4),
+      product(2),
+    ]);
+    const customerComments = '/api/v1/users/me/comments';
+    const queuePath = '/api/v1/admin/comments';
+    const overviewPath = '/api/v1/admin/overview';
+    await request(app).get(overviewPath).expect(401);
+    await request(app).get(queuePath).expect(401);
+    await buyer.get(overviewPath).expect(403);
+    await buyer.get(queuePath).expect(403);
+    await admin.get(queuePath + '?status=deleted').expect(400);
+
+    const content = 'Initial review';
+    const first = await buyer
+      .post(customerComments)
+      .send({ productId, content })
+      .expect(201);
+    await other.post(customerComments).send({ productId, content }).expect(201);
+    await buyer
+      .post(customerComments)
+      .send({ productId: otherProduct, content })
+      .expect(201);
+    const id = first.body.data.id as string;
+    const moderatePath = `${queuePath}/${id}`;
+    const query = `${queuePath}?status=pending&product=${productId}`;
+    const queue = await admin.get(query + '&pageSize=1').expect(200);
+    expect(queue.body.meta).toMatchObject({ totalItems: 2, totalPages: 2 });
+    const secondPage = await admin
+      .get(query + '&pageSize=1&page=2')
+      .expect(200);
+    expect(secondPage.body.data[0].id).not.toBe(queue.body.data[0].id);
+    const initial = await admin.get(query).expect(200);
+    const comment = initial.body.data.find(
+      (item: { id: string }) => item.id === id,
+    );
+    expect(comment).toMatchObject({
+      status: 'pending',
+      product: { id: productId },
+    });
+    expect(comment).not.toHaveProperty('mobile');
+    expect(comment).not.toHaveProperty('email');
+    const titleFilter = await admin
+      .get(queuePath + '?status=pending&product=fixture%20product')
+      .expect(200);
+    expect(titleFilter.body.data).toEqual(expect.arrayContaining([comment]));
+    const decision = { status: 'approved', revision: comment.revision };
+    await buyer.patch(moderatePath).send(decision).expect(403);
+    await admin
+      .patch(moderatePath)
+      .send({ ...decision, reason: 'x'.repeat(2001) })
+      .expect(400);
+    await admin
+      .patch(moderatePath)
+      .send({ ...decision, status: 'pending' })
+      .expect(400);
+    await admin
+      .patch(moderatePath)
+      .send({ ...decision, status: 'hidden' })
+      .expect(409);
+
+    await buyer
+      .put(`${customerComments}/${id}`)
+      .send({ content: 'Edited while under review' })
+      .expect(200);
+    const stale = await admin.patch(moderatePath).send(decision).expect(409);
+    expect(stale.body.error.code).toBe('COMMENT_CHANGED');
+    const edited = (await admin.get(query).expect(200)).body.data.find(
+      (item: { id: string }) => item.id === id,
+    );
+    expect(edited.content).toBe('Edited while under review');
+    const results = await Promise.all([
+      admin
+        .patch(moderatePath)
+        .send({ ...decision, revision: edited.revision }),
+      admin
+        .patch(moderatePath)
+        .send({ status: 'rejected', revision: edited.revision }),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const success = results.find(({ status }) => status === 200)!;
+    const status = success.body.data.status as string;
+    const { rows } = await pool.query(
+      `SELECT log.action, log.metadata, log.request_id, log.actor_user_id, comment.moderated_by_user_id
+       FROM audit_logs log JOIN comments comment ON log.resource_id = comment.id
+       WHERE log.resource_type = 'comment' AND log.resource_id = $1`,
+      [id],
+    );
+    expect(rows).toMatchObject([
+      {
+        action: `comment.${status}`,
+        metadata: { from: 'pending', to: status },
+        request_id: success.headers['x-request-id'],
+        actor_user_id: rows[0].moderated_by_user_id,
+      },
+    ]);
+    expect(rows[0].actor_user_id).toBeTruthy();
+
+    const publicComments = await request(app)
+      .get(`/api/v1/products/${productId}/comments`)
+      .expect(200);
+    expect(publicComments.body.data).toHaveLength(
+      status === 'approved' ? 1 : 0,
+    );
+    const overview = await admin.get(overviewPath).expect(200);
+    expect(overview.body.data).toMatchObject({
+      productCount: expect.any(Number),
+      lowStockProductCount: expect.any(Number),
+      pendingOrderCount: expect.any(Number),
+      pendingCommentCount: expect.any(Number),
+      recentModeration: expect.arrayContaining([
+        expect.objectContaining({ status, productTitle: 'Fixture product' }),
+      ]),
+    });
+
+    const deleted = (await admin.get(query).expect(200)).body.data[0];
+    await other.delete(`${customerComments}/${deleted.id}`).expect(200);
+    await admin
+      .patch(`${queuePath}/${deleted.id}`)
+      .send({ ...decision, revision: deleted.revision })
+      .expect(404);
+    expect((await admin.get(query).expect(200)).body.data).toEqual([]);
   });
 
   it('checks delivered order ownership and contents before awarding a badge or accepting a rating', async () => {

@@ -1,0 +1,37 @@
+import { Router, type RequestHandler } from 'express';
+import { requireRole } from '../../shared/middleware/authentication.middleware.ts';
+import { validateRequest } from '../../shared/middleware/validation.middleware.ts';
+import { commentParams } from '../feedback/feedback.validation.ts';
+import { AdminController } from './admin.controller.ts';
+import type { AdminService } from './admin.service.ts';
+import {
+  adminCommentsQuery,
+  commentModerationBody,
+} from './admin.validation.ts';
+import { createAdminProductRouter } from './products/admin-product.route.ts';
+import type { AdminProductService } from './products/admin-product.service.ts';
+
+export function createAdminRouter(
+  service: AdminService,
+  products: AdminProductService,
+  authenticate: RequestHandler,
+) {
+  const router = Router();
+  const controller = new AdminController(service);
+
+  router.use(authenticate, requireRole('admin'));
+  router.use('/products', createAdminProductRouter(products));
+  router.get('/overview', controller.overview);
+  router.get(
+    '/comments',
+    validateRequest(adminCommentsQuery, 'query'),
+    controller.listComments,
+  );
+  router.patch(
+    '/comments/:commentId',
+    validateRequest(commentParams, 'params'),
+    validateRequest(commentModerationBody),
+    controller.moderateComment,
+  );
+  return router;
+}
