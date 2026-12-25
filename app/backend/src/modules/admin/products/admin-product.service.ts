@@ -12,6 +12,7 @@ import {
   insertAdminAudit,
   type AdminAuditContext,
 } from '../admin-audit.repository.ts';
+import { lockCatalogAdministration } from '../admin-operations.repository.ts';
 import { AdminProductRepository } from './admin-product.repository.ts';
 import type { AdminProductsQuery } from './admin-product.validation.ts';
 
@@ -131,6 +132,7 @@ export class AdminProductService {
     }>,
   ) {
     return withTransaction(this.pool, async (client) => {
+      await lockCatalogAdministration(client);
       const repository = new AdminProductRepository(client);
       const { id, previous, isUnchanged } = await write(repository);
       if (!id) {

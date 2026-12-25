@@ -135,6 +135,252 @@ describe.skipIf(!databaseUrl)('cart and checkout API', () => {
   const createAddress = (as: Awaited<ReturnType<typeof identity>>) =>
     as.post('/api/v1/users/me/addresses').send(addressInput).expect(201);
 
+  it('enforces category hierarchy, visibility, safe deletion and audit filters', async () => {
+    const [admin, buyer] = await Promise.all([identity('admin'), identity()]);
+    const path = '/api/v1/admin/categories';
+    const slug = 'category-' + randomUUID();
+    const input = {
+      name: 'Root fixture',
+      slug,
+      description: '',
+      parentId: null,
+      sortOrder: 3,
+    };
+    await buyer.get(path).expect(403);
+    await buyer.post(path).send(input).expect(403);
+    const root = (await admin.post(path).send(input).expect(201)).body.data;
+    const child = (
+      await admin
+        .post(path)
+        .send({ ...input, slug: slug + '-child', parentId: root.id })
+        .expect(201)
+    ).body.data;
+    await admin.post(path).send(input).expect(409);
+    await admin
+      .put(path + '/' + root.id)
+      .send({ ...input, parentId: child.id, revision: root.revision })
+      .expect(409);
+    const listing = await admin
+      .get(path + '?q=' + slug + '&pageSize=1')
+      .expect(200);
+    expect(listing.body.meta.totalItems).toBe(2);
+    expect(listing.body.data).toHaveLength(1);
+    const statusPath = path + '/' + root.id + '/status';
+    await admin
+      .patch(statusPath)
+      .send({ status: 'deleted', revision: root.revision })
+      .expect(409);
+    const hidden = (
+      await admin
+        .patch(statusPath)
+        .send({ status: 'inactive', revision: root.revision })
+        .expect(200)
+    ).body.data;
+    await request(app)
+      .get('/api/v1/categories/' + child.slug)
+      .expect(404);
+    await admin
+      .patch(statusPath)
+      .send({ status: 'active', revision: root.revision })
+      .expect(409);
+    const restored = (
+      await admin
+        .patch(statusPath)
+        .send({ status: 'active', revision: hidden.revision })
+        .expect(200)
+    ).body.data;
+    await request(app)
+      .get('/api/v1/categories/' + child.slug)
+      .expect(200);
+    await admin
+      .patch(path + '/' + child.id + '/status')
+      .send({ status: 'deleted', revision: child.revision })
+      .expect(200);
+    const activeProductId = await product(1);
+    await pool.query('UPDATE products SET category_id=$1 WHERE id=$2', [
+      root.id,
+      activeProductId,
+    ]);
+    const affected = await admin.get(`${path}/${root.id}/products`).expect(200);
+    expect(affected.body.meta.totalItems).toBe(1);
+    expect(affected.body.data[0].id).toBe(activeProductId);
+    await admin
+      .patch(statusPath)
+      .send({ status: 'deleted', revision: restored.revision })
+      .expect(409);
+    await pool.query('UPDATE products SET is_active=false WHERE id=$1', [
+      activeProductId,
+    ]);
+    await admin
+      .patch(statusPath)
+      .send({ status: 'deleted', revision: restored.revision })
+      .expect(200);
+    const logs = '/api/v1/admin/audit-logs';
+    await buyer.get(logs).expect(403);
+    const result = await admin
+      .get(
+        logs +
+          '?action=category.deleted&resource=category&resourceId=' +
+          root.id,
+      )
+      .expect(200);
+    expect(result.body.meta.totalItems).toBe(1);
+    expect(result.body.data[0]).toMatchObject({
+      action: 'category.deleted',
+      resourceId: root.id,
+    });
+    expect(result.body.data[0].requestId).toBeTruthy();
+    await admin.get(logs + '?from=2026-12-30&to=2026-01-01').expect(400);
+    await admin.post(logs).send({}).expect(404);
+  });
+
+  it('suspends and reactivates customers without exposing credentials or mutating administrators', async () => {
+    const [admin, buyer] = await Promise.all([identity('admin'), identity()]);
+    const me = (await buyer.get('/api/v1/users/me').expect(200)).body.data;
+    const userId = me.user?.id ?? me.id;
+    const path = '/api/v1/admin/users';
+    const found = await admin.get(path + '?q=' + userId).expect(200);
+    const user = found.body.data[0];
+    expect(user.id).toBe(userId);
+    expect(Object.keys(user).sort()).toEqual(
+      [
+        'id',
+        'username',
+        'mobile',
+        'email',
+        'status',
+        'isVerified',
+        'createdAt',
+        'revision',
+        'orderCount',
+      ].sort(),
+    );
+    await buyer.get(path).expect(403);
+    const refresh = tokens.createRefreshToken();
+    await pool.query(
+      `INSERT INTO refresh_tokens(id,user_id,family_id,token_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 hour')`,
+      [refresh.id, userId, randomUUID(), refresh.hash],
+    );
+    const statusPath = path + '/' + userId + '/status';
+    const suspended = (
+      await admin
+        .patch(statusPath)
+        .send({ status: 'suspended', revision: user.revision })
+        .expect(200)
+    ).body.data;
+    expect(
+      (
+        await pool.query('SELECT revoked_at FROM refresh_tokens WHERE id=$1', [
+          refresh.id,
+        ])
+      ).rows[0].revoked_at,
+    ).not.toBeNull();
+    await buyer.get('/api/v1/cart').expect(401);
+    await admin
+      .patch(statusPath)
+      .send({ status: 'active', revision: user.revision })
+      .expect(409);
+    await admin
+      .patch(statusPath)
+      .send({ status: 'active', revision: suspended.revision })
+      .expect(200);
+    const adminId = (
+      await pool.query<{ id: string }>(
+        "SELECT id FROM users WHERE role='admin' LIMIT 1",
+      )
+    ).rows[0]!.id;
+    await admin
+      .patch(path + '/' + adminId + '/status')
+      .send({ status: 'suspended', revision: user.revision })
+      .expect(404);
+    const events = await admin
+      .get('/api/v1/admin/audit-logs?resource=user&resourceId=' + userId)
+      .expect(200);
+    expect(
+      events.body.data.map((event: { action: string }) => event.action),
+    ).toEqual(['user.reactivated', 'user.suspended']);
+  });
+
+  it('manages order transitions atomically, restores stock once and records history and audit', async () => {
+    const [admin, buyer, id] = await Promise.all([
+      identity('admin'),
+      identity(),
+      product(5),
+    ]);
+    const address = (await createAddress(buyer)).body.data;
+    const cartResult = await buyer
+      .post(cart + '/items')
+      .send({ productId: id, quantity: 2 })
+      .expect(200);
+    const order = (
+      await buyer
+        .post(orders)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          addressId: address.id,
+          cartVersion: cartResult.body.data.version,
+        })
+        .expect(201)
+    ).body.data;
+    const base = '/api/v1/admin/orders';
+    const path = base + '/' + order.id;
+    await buyer.get(path).expect(403);
+    const list = await admin.get(base + '?q=' + order.orderNumber).expect(200);
+    expect(list.body.meta.totalItems).toBe(1);
+    const details = (await admin.get(path).expect(200)).body.data;
+    expect(details.allowedTransitions).toEqual(['confirmed', 'cancelled']);
+    await admin
+      .patch(path + '/status')
+      .send({
+        previousStatus: 'pending_confirmation',
+        status: 'shipped',
+        reason: '',
+      })
+      .expect(409);
+    await admin
+      .patch(path + '/status')
+      .send({
+        previousStatus: 'pending_confirmation',
+        status: 'cancelled',
+        reason: '',
+      })
+      .expect(400);
+    const transition = (previousStatus: string, status: string, reason = '') =>
+      admin.patch(path + '/status').send({ previousStatus, status, reason });
+    await transition('pending_confirmation', 'confirmed').expect(200);
+    await transition('confirmed', 'processing').expect(200);
+    await transition('processing', 'shipped').expect(200);
+    await transition('shipped', 'delivered').expect(200);
+    await transition('delivered', 'return_requested', 'Fixture return').expect(
+      200,
+    );
+    const responses = await Promise.all([
+      transition('return_requested', 'returned', 'Fixture return'),
+      transition('return_requested', 'returned', 'Fixture return'),
+    ]);
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await stock(id)).toBe(5);
+    const final = (await admin.get(path).expect(200)).body.data;
+    expect(final.history.at(-1)).toMatchObject({
+      status: 'returned',
+      reason: 'Fixture return',
+    });
+    expect(final.items[0].quantity).toBe(2);
+    const logs = await admin
+      .get(
+        '/api/v1/admin/audit-logs?action=order.status_changed&resourceId=' +
+          order.id,
+      )
+      .expect(200);
+    expect(logs.body.meta.totalItems).toBe(6);
+    const beforeOrder = await admin
+      .get(
+        `/api/v1/admin/audit-logs?resource=order&resourceId=${order.id}&to=2000-01-01`,
+      )
+      .expect(200);
+    expect(beforeOrder.body.meta.totalItems).toBe(0);
+  });
+
   it('authorizes image uploads, validates signatures and limits, reorders the storefront, audits and removes files safely', async () => {
     const [admin, buyer] = await Promise.all([identity('admin'), identity()]);
     const id = await product(5);

@@ -11,3 +11,6 @@ AGENTS.md
 context/Project.md
 context/Feature.md
 context/UI.md
+
+/.agents/
+/.agent/

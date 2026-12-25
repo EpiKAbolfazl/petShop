@@ -1,3 +1,7 @@
+import {
+  operationsReturnPath,
+  type OperationsPath,
+} from '../admin/operations-filters';
 import { authCopy } from '../../content/fa';
 import { ApiError } from '../../lib/api/client';
 import {
@@ -157,6 +161,7 @@ export type ProtectedPath =
   | '/cart'
   | '/checkout'
   | AdminCommentsPath
+  | OperationsPath
   | AdminProductsPath
   | '/admin';
 
@@ -178,7 +183,9 @@ export function safeReturnPath(
   if (typeof value !== 'string') return;
   if (isOrderPath(value) || isFeedbackPath(value)) return value;
   const adminPath =
-    adminCommentsReturnPath(value) ?? adminProductsReturnPath(value);
+    adminCommentsReturnPath(value) ??
+    adminProductsReturnPath(value) ??
+    operationsReturnPath(value);
   if (adminPath) return adminPath;
   const product =
     /^\/products\/([^?#]+)(?:\?quantity=([0-9]+))?(#reviews)?$/.exec(value);

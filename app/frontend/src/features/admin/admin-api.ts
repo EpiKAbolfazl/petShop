@@ -2,6 +2,16 @@
 
 import type {
   AdminComment,
+  AdminCategory,
+  AdminCategoryInput,
+  AdminCategoryProduct,
+  AdminCategoryUpdate,
+  AdminCustomer,
+  AdminCustomerUpdate,
+  AdminOrderSummary,
+  AdminOrderDetails,
+  AdminOrderUpdate,
+  AdminAuditLog,
   AdminOverview,
   AdminProduct,
   AdminProductDelete,
@@ -36,6 +46,61 @@ export function adminApi(client: QueryClient, userId: string) {
   const request = sessionRequest(client, userId);
 
   return {
+    categories: (filters: Record<string, string>, signal: AbortSignal) =>
+      request<AdminCategory[]>(
+        `/admin/categories?${new URLSearchParams(filters)}`,
+        { signal },
+      ),
+    categoryProducts: (id: string, page: number, signal: AbortSignal) =>
+      request<AdminCategoryProduct[]>(
+        `/admin/categories/${id}/products?page=${page}&pageSize=8`,
+        { signal },
+      ),
+    createCategory: (body: AdminCategoryInput) =>
+      request<AdminCategory, AdminCategoryInput>('/admin/categories', {
+        method: 'POST',
+        body,
+      }),
+    updateCategory: (id: string, body: AdminCategoryUpdate) =>
+      request<AdminCategory, AdminCategoryUpdate>(`/admin/categories/${id}`, {
+        method: 'PUT',
+        body,
+      }),
+    setCategoryStatus: (
+      id: string,
+      body: Pick<AdminCategory, 'status' | 'revision'>,
+    ) =>
+      request<AdminCategory, typeof body>(`/admin/categories/${id}/status`, {
+        method: 'PATCH',
+        body,
+      }),
+    customers: (filters: Record<string, string>, signal: AbortSignal) =>
+      request<AdminCustomer[]>(`/admin/users?${new URLSearchParams(filters)}`, {
+        signal,
+      }),
+    setCustomerStatus: (id: string, body: AdminCustomerUpdate) =>
+      request<AdminCustomer, AdminCustomerUpdate>(`/admin/users/${id}/status`, {
+        method: 'PATCH',
+        body,
+      }),
+    orders: (filters: Record<string, string>, signal: AbortSignal) =>
+      request<AdminOrderSummary[]>(
+        `/admin/orders?${new URLSearchParams(filters)}`,
+        { signal },
+      ),
+    order: async (id: string, signal: AbortSignal) =>
+      (await request<AdminOrderDetails>(`/admin/orders/${id}`, { signal }))
+        .data,
+    setOrderStatus: (id: string, body: AdminOrderUpdate) =>
+      request<AdminOrderDetails, AdminOrderUpdate>(
+        `/admin/orders/${id}/status`,
+        { method: 'PATCH', body },
+      ),
+    auditLogs: (filters: Record<string, string>, signal: AbortSignal) =>
+      request<AdminAuditLog[]>(
+        `/admin/audit-logs?${new URLSearchParams(filters)}`,
+        { signal },
+      ),
     overview: async (signal: AbortSignal) =>
       (await request<AdminOverview>('/admin/overview', { signal })).data,
     listComments: (filters: AdminCommentFilters, signal: AbortSignal) =>

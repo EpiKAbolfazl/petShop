@@ -225,6 +225,8 @@ export class AuthService {
     if (!parsed) throw this.invalidSession();
     const next = this.tokenService.createRefreshToken();
     const result = await this.repository.transaction(async (client) => {
+      // Serialize rotation with administrator suspension and session issuance.
+      await this.repository.lockRefreshTokenOwner(client, parsed.id);
       const current = await this.repository.findRefreshTokenForUpdate(
         client,
         parsed.id,
@@ -341,21 +343,38 @@ export class AuthService {
   private async issueSession(user: UserRecord): Promise<SessionResult> {
     const refresh = this.tokenService.createRefreshToken();
     const familyId = randomUUID();
-    await this.repository.transaction((client) =>
-      this.repository.insertRefreshToken(client, {
+    const currentUser = await this.repository.transaction(async (client) => {
+      await this.repository.lockUser(client, user.id);
+      const current = await this.repository.findUserById(user.id, client);
+      if (!current || current.passwordHash !== user.passwordHash)
+        throw INVALID_CREDENTIALS;
+      if (current.status !== 'active')
+        throw new ApplicationError(
+          403,
+          'ACCOUNT_SUSPENDED',
+          'This account is suspended.',
+        );
+      if (!current.mobileVerifiedAt)
+        throw new ApplicationError(
+          403,
+          'MOBILE_NOT_VERIFIED',
+          'Mobile verification is required.',
+        );
+      await this.repository.insertRefreshToken(client, {
         id: refresh.id,
-        userId: user.id,
+        userId: current.id,
         familyId,
         tokenHash: refresh.hash,
         ttlSeconds: this.config.REFRESH_TOKEN_TTL,
-      }),
-    );
+      });
+      return current;
+    });
     const accessToken = await this.tokenService.createAccessToken({
-      userId: user.id,
-      role: user.role,
+      userId: currentUser.id,
+      role: currentUser.role,
     });
     return {
-      user: toAuthUser(user),
+      user: toAuthUser(currentUser),
       accessToken,
       expiresIn: this.config.ACCESS_TOKEN_TTL,
       refreshToken: refresh.token,

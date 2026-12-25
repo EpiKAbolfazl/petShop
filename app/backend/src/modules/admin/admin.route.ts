@@ -1,3 +1,5 @@
+import { createAdminOperationsRouter } from './admin-operations.route.ts';
+import type { AdminOperationsService } from './admin-operations.service.ts';
 import { Router, type RequestHandler } from 'express';
 import { requireRole } from '../../shared/middleware/authentication.middleware.ts';
 import { validateRequest } from '../../shared/middleware/validation.middleware.ts';
@@ -18,11 +20,20 @@ export function createAdminRouter(
   products: AdminProductService,
   authenticate: RequestHandler,
   images: AdminProductImageService,
+  operations: AdminOperationsService,
 ) {
   const router = Router();
   const controller = new AdminController(service);
 
-  router.use(authenticate, requireRole('admin'));
+  router.use(
+    (_request, response, next) => {
+      response.set('Cache-Control', 'no-store');
+      next();
+    },
+    authenticate,
+    requireRole('admin'),
+  );
+  router.use(createAdminOperationsRouter(operations));
   router.use(
     '/products/:productId/images',
     createAdminProductImageRouter(images),

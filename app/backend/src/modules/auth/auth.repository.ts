@@ -342,6 +342,17 @@ export class AuthRepository {
     );
   }
 
+  async lockRefreshTokenOwner(
+    client: DatabaseClient,
+    id: string,
+  ): Promise<void> {
+    await queryDatabase(
+      client,
+      `SELECT u.id FROM users u JOIN refresh_tokens t ON t.user_id = u.id WHERE t.id = $1 FOR UPDATE OF u`,
+      [id],
+    );
+  }
+
   async findRefreshTokenForUpdate(
     client: DatabaseClient,
     id: string,

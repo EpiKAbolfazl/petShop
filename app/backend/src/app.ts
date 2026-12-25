@@ -39,6 +39,7 @@ import { OrderRepository } from './modules/orders/order.repository.ts';
 import { createOrderRouter } from './modules/orders/order.route.ts';
 import { OrderService } from './modules/orders/order.service.ts';
 import { createAdminRouter } from './modules/admin/admin.route.ts';
+import { AdminOperationsService } from './modules/admin/admin-operations.service.ts';
 import { AdminService } from './modules/admin/admin.service.ts';
 import { AdminProductService } from './modules/admin/products/admin-product.service.ts';
 
@@ -144,6 +145,7 @@ export function createApp(
         new AdminProductService(dependencies.pool),
         authenticate,
         images,
+        new AdminOperationsService(dependencies.pool),
       ),
     );
     app.use(

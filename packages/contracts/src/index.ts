@@ -414,3 +414,68 @@ export interface OrderDetails extends OrderSummary {
   history: OrderHistoryEntry[];
   canCancel: boolean;
 }
+
+export interface AdminCategoryInput {
+  name: string;
+  slug: string;
+  description: string;
+  parentId: string | null;
+  sortOrder: number;
+}
+export interface AdminCategory extends AdminCategoryInput {
+  id: string;
+  parentName: string | null;
+  status: AdminProductStatus;
+  revision: string;
+  activeProducts: number;
+  activeChildren: number;
+}
+export interface AdminCategoryProduct {
+  id: string;
+  title: string;
+  slug: string;
+}
+export interface AdminCategoryUpdate extends AdminCategoryInput {
+  revision: string;
+}
+export interface AdminCustomer {
+  id: string;
+  username: string | null;
+  mobile: string;
+  email: string | null;
+  status: 'active' | 'suspended' | 'deleted';
+  isVerified: boolean;
+  createdAt: string;
+  revision: string;
+  orderCount: number;
+}
+export interface AdminCustomerUpdate {
+  status: 'active' | 'suspended';
+  revision: string;
+}
+export interface AdminOrderSummary extends OrderSummary {
+  customerId: string;
+  customerName: string | null;
+}
+export interface AdminOrderDetails extends OrderDetails {
+  allowedTransitions: OrderStatus[];
+  customerId: string;
+  history: (OrderHistoryEntry & {
+    actorId: string | null;
+    reason: string | null;
+  })[];
+}
+export interface AdminOrderUpdate {
+  previousStatus: OrderStatus;
+  status: OrderStatus;
+  reason: string;
+}
+export interface AdminAuditLog {
+  id: string;
+  actorId: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  requestId: string | null;
+  createdAt: string;
+}

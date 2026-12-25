@@ -13,7 +13,7 @@ export async function insertAdminAudit(
   context: AdminAuditContext,
   event: {
     action: string;
-    resourceType: 'comment' | 'product';
+    resourceType: 'comment' | 'product' | 'category' | 'user' | 'order';
     resourceId: string;
     metadata: Record<string, unknown>;
   },

@@ -7,7 +7,7 @@ import { Button, ButtonLink } from '../../components/ui/button';
 import { Card } from '../../components/ui/surfaces';
 import {
   adminCopy,
-  adminProductCopy,
+  adminOperationsCopy,
   authCopy,
   feedbackCopy,
   storefrontCopy,
@@ -23,8 +23,12 @@ const AdminContext = createContext<string | null>(null);
 
 const links = [
   { href: '/admin', label: adminCopy.overview },
-  { href: '/admin/products', label: adminProductCopy.title },
+  { href: '/admin/products', label: adminCopy.products },
+  { href: '/admin/categories', label: adminCopy.categories },
+  { href: '/admin/users', label: adminCopy.users },
+  { href: '/admin/orders', label: adminCopy.orders },
   { href: '/admin/comments', label: adminCopy.comments },
+  { href: '/admin/audit-logs', label: adminOperationsCopy['audit-logs'] },
 ] as const;
 
 export function useAdmin() {
@@ -45,10 +49,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (session.data !== null) return;
-    const adminPath =
-      links.find(({ href }) => href === pathname)?.href ?? '/admin';
+    const adminPath = pathname.startsWith('/admin/orders/')
+      ? pathname
+      : (links.find(({ href }) => href === pathname)?.href ?? '/admin');
     const returnPath =
-      safeReturnPath(adminPath + window.location.search) ?? adminPath;
+      safeReturnPath(adminPath + window.location.search) ??
+      safeReturnPath(adminPath) ??
+      '/admin';
     router.replace(authHref('/login', returnPath));
   }, [session.data, pathname, router]);
 
@@ -118,15 +125,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Card className="p-2">
             <nav
               aria-label={adminCopy.navigation}
-              className="flex flex-wrap gap-1 lg:flex-col"
+              className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:flex sm:flex-wrap lg:flex-col lg:gap-1"
             >
               {links.map(({ href, label }) => (
                 <ButtonLink
                   key={href}
                   href={href}
-                  variant={pathname === href ? 'primary' : 'quiet'}
-                  aria-current={pathname === href ? 'page' : undefined}
-                  className="lg:justify-start"
+                  variant={
+                    pathname === href ||
+                    (href !== '/admin' && pathname.startsWith(href + '/'))
+                      ? 'primary'
+                      : 'quiet'
+                  }
+                  aria-current={
+                    pathname === href ||
+                    (href !== '/admin' && pathname.startsWith(href + '/'))
+                      ? 'page'
+                      : undefined
+                  }
+                  className="min-w-0 px-2 text-sm sm:px-4 sm:text-base lg:justify-start"
                 >
                   {label}
                 </ButtonLink>
