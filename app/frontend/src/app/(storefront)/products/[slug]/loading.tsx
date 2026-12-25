@@ -3,8 +3,10 @@ import { feedbackCopy } from '../../../../content/fa';
 
 export default function LoadingProduct() {
   return (
-    <div className="page-container storefront-detail" role="status">
-      <span className="sr-only">{feedbackCopy.loading}</span>
+    <main className="page-container storefront-detail storefront-route-loading">
+      <p className="sr-only" role="status">
+        {feedbackCopy.loading}
+      </p>
       <div className="storefront-detail-top" aria-hidden="true">
         <Skeleton className="aspect-square" />
         <div className="space-y-4">
@@ -13,6 +15,6 @@ export default function LoadingProduct() {
           <Skeleton className="h-12 w-full" />
         </div>
       </div>
-    </div>
+    </main>
   );
 }

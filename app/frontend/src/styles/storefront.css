@@ -24,6 +24,15 @@
     transform: none;
   }
 
+  .storefront-route-loading {
+    min-block-size: 100svh;
+  }
+
+  /* Keep the footer out of view until the streamed route has its final height. */
+  .storefront:has(.storefront-route-loading) > .storefront-footer {
+    visibility: hidden;
+  }
+
   .storefront-header-bar {
     display: grid;
     grid-template-areas: 'menu brand actions' 'search search search';
@@ -352,7 +361,7 @@
     text-align: center;
   }
 
-  .storefront-product-content h3 {
+  .storefront-product-title {
     display: -webkit-box;
     min-block-size: 1.4em;
     overflow: hidden;

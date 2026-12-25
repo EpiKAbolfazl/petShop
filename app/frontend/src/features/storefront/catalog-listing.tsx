@@ -48,7 +48,10 @@ export function CatalogListing({
       <section aria-label={title}>
         {filters.q && <h2>{homeCopy.searchResults(filters.q)}</h2>}
         {result?.data.length ? (
-          <ProductGrid products={result.data} />
+          <ProductGrid
+            products={result.data}
+            headingLevel={filters.q ? 3 : 2}
+          />
         ) : (
           <div className="ui-card storefront-catalog-empty">
             <p role={!result && !isOffersPage ? 'alert' : undefined}>

@@ -2,8 +2,8 @@ import { CatalogLoading } from '../../../../features/storefront/catalog-loading'
 
 export default function LoadingCategory() {
   return (
-    <div className="page-container storefront-catalog">
+    <main className="page-container storefront-catalog storefront-route-loading">
       <CatalogLoading />
-    </div>
+    </main>
   );
 }

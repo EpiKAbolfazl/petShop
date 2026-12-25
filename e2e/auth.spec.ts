@@ -49,6 +49,32 @@ async function expectAccount(page: Page) {
   ).toBeVisible();
 }
 
+test('links keyboard users from the validation summary to each invalid field', async ({
+  page,
+}) => {
+  await page.goto('/register');
+  const submit = page.getByRole('button', { name: authCopy.register.submit });
+  await expect(submit).toBeEnabled();
+  await submit.press('Enter');
+
+  const summary = page.getByRole('group', { name: authCopy.errors.summary });
+  await expect(summary).toBeFocused();
+  const firstError = summary.getByRole('link', {
+    name: new RegExp(authCopy.errors.mobile),
+  });
+  await page.keyboard.press('Tab');
+  await expect(firstError).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  const mobile = page.getByLabel(authCopy.mobile, { exact: false });
+  await expect(mobile).toBeFocused();
+  await expect(mobile).toHaveAttribute('aria-invalid', 'true');
+  await expect(mobile).toHaveAccessibleDescription(
+    `${authCopy.mobileHint} ${authCopy.errors.mobile}`,
+  );
+  await expect(page).toHaveURL('/register');
+});
+
 test('registers, verifies, signs in with every identifier, protects routes and resets the password', async ({
   page,
 }) => {

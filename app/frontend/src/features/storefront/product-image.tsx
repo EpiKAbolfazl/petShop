@@ -32,6 +32,7 @@ export function ProductImage({
       alt={alt}
       fill
       sizes={sizes}
+      fetchPriority={isEager ? 'high' : undefined}
       loading={isEager ? 'eager' : undefined}
       onError={() => setFailedSrc(src)}
     />

@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { Pool } from 'pg';
+import { describe, expect, it, vi } from 'vitest';
+import { parseEnvironment } from '../src/config/environment.ts';
+import { AuthRepository } from '../src/modules/auth/auth.repository.ts';
+import { AuthService } from '../src/modules/auth/auth.service.ts';
+import type { OtpRecord, UserRecord } from '../src/modules/auth/auth.types.ts';
 import {
   normalizeIdentifier,
   normalizeMobile,
 } from '../src/modules/auth/auth.validation.ts';
+import { createAuthHasher } from '../src/shared/security/auth-hash.ts';
 import {
   getPasswordPolicyErrors,
   hashPassword,
@@ -10,6 +16,99 @@ import {
 } from '../src/shared/security/password.ts';
 import { createTokenService } from '../src/shared/security/tokens.ts';
 import { KavenegarSmsProvider } from '../src/shared/sms/kavenegar.provider.ts';
+import { FakeSmsProvider } from '../src/shared/sms/sms-provider.ts';
+
+describe('mobile verification rules', () => {
+  it.each(['expired', 'exhausted', 'incorrect', 'valid'] as const)(
+    'handles a %s code with the appropriate transaction writes',
+    async (state) => {
+      const config = parseEnvironment({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://localhost/unused_test',
+        WEB_ORIGIN: 'http://localhost:3000',
+        COOKIE_SECRET: 'test-only-cookie-secret-for-unit-test',
+      });
+      const otpSecret = Buffer.alloc(32, 3);
+      const code = '654321';
+      const user: UserRecord = {
+        id: '00000000-0000-4000-8000-000000000001',
+        mobile: '09800000001',
+        role: 'customer',
+        status: 'active',
+        mobileVerifiedAt: null,
+        username: null,
+        email: null,
+        passwordHash: 'unused',
+      };
+      const otp: OtpRecord = {
+        id: 'otp-fixture',
+        userId: user.id,
+        purpose: 'mobile_verification',
+        codeHash: createAuthHasher(otpSecret).hashOtp(
+          user.id,
+          'mobile_verification',
+          code,
+        ),
+        attemptCount: state === 'exhausted' ? 5 : 4,
+        maxAttempts: 5,
+        expiresAt: new Date(state === 'expired' ? 0 : '2099-01-01'),
+        consumedAt: null,
+        createdAt: new Date(0),
+      };
+      const pool = new Pool({ connectionString: config.DATABASE_URL });
+      try {
+        const repository = new AuthRepository(pool);
+        vi.spyOn(repository, 'transaction').mockImplementation((operation) =>
+          operation(pool),
+        );
+        vi.spyOn(repository, 'findUserByMobile').mockResolvedValue(user);
+        vi.spyOn(repository, 'findOpenOtpForUpdate').mockResolvedValue(otp);
+        const consume = vi.spyOn(repository, 'consumeOtp').mockResolvedValue();
+        const recordFailure = vi
+          .spyOn(repository, 'recordOtpFailure')
+          .mockResolvedValue();
+        const verify = vi
+          .spyOn(repository, 'markMobileVerified')
+          .mockResolvedValue();
+        const service = new AuthService(
+          config,
+          repository,
+          createTokenService({
+            accessSecret: Buffer.alloc(32, 1),
+            refreshSecret: Buffer.alloc(32, 2),
+            accessTtlSeconds: 900,
+          }),
+          new FakeSmsProvider(),
+          otpSecret,
+        );
+
+        const result = service.verifyMobile({
+          mobile: user.mobile,
+          code: state === 'incorrect' ? '000000' : code,
+        });
+        if (state === 'valid')
+          await expect(result).resolves.toEqual({ verified: true });
+        else
+          await expect(result).rejects.toMatchObject({
+            status: 400,
+            code: 'INVALID_OTP',
+          });
+
+        expect(consume.mock.calls).toEqual(
+          state === 'expired' || state === 'valid' ? [[pool, otp.id]] : [],
+        );
+        expect(recordFailure.mock.calls).toEqual(
+          state === 'incorrect' ? [[pool, otp.id]] : [],
+        );
+        expect(verify.mock.calls).toEqual(
+          state === 'valid' ? [[pool, user.id]] : [],
+        );
+      } finally {
+        await pool.end();
+      }
+    },
+  );
+});
 
 describe('authentication security utilities', () => {
   it.each([

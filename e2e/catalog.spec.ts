@@ -4,10 +4,20 @@ import {
   categoryCopy,
   homeCopy,
   productCopy,
+  uiCopy,
 } from '../app/frontend/src/content/fa.ts';
 
 const productPath = '/products/adult-cat-dry-food';
 const categoryPath = '/categories/cat-food';
+const referenceViewports = [
+  [320, 568],
+  [375, 812],
+  [430, 932],
+  [768, 1024],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+] as const;
 
 async function expectCanonical(page: Page, path: string) {
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -24,6 +34,118 @@ async function structuredData(page: Page) {
     await page.locator('script[type="application/ld+json"]').allTextContents()
   ).map((value): unknown => JSON.parse(value));
 }
+
+test('supports keyboard navigation through the mobile menu and homepage FAQ', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+
+  const skip = page.getByRole('link', { name: homeCopy.skipNavigation });
+  const menu = page.getByRole('button', { name: homeCopy.mobileNavigation });
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: homeCopy.mobileNavigation });
+  const close = dialog.getByRole('button', { name: uiCopy.close });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(
+    dialog.getByRole('link', { name: homeCopy.guide }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#storefront-main')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('link', { name: homeCopy.viewProducts })
+      .first(),
+  ).toBeFocused();
+
+  const faq = page.getByRole('region', { name: homeCopy.faq });
+  const [first, second] = homeCopy.faqItems;
+  const firstQuestion = faq.locator('summary').filter({ hasText: first.title });
+  const secondQuestion = faq
+    .locator('summary')
+    .filter({ hasText: second.title });
+  await firstQuestion.press('Space');
+  await expect(firstQuestion).toHaveAttribute('aria-expanded', 'true');
+  expect(
+    await firstQuestion.evaluate(
+      (question) => getComputedStyle(question, '::after').transitionDuration,
+    ),
+  ).toBe('0s');
+  await expect(faq.locator('#faq-' + first.id)).toBeVisible();
+  await secondQuestion.press('Enter');
+  await expect(secondQuestion).toHaveAttribute('aria-expanded', 'true');
+  await expect(firstQuestion).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('keeps the home and catalog usable across the reference viewports', async ({
+  page,
+}, testInfo) => {
+  const viewports =
+    testInfo.project.name === 'desktop'
+      ? ([...referenceViewports, [812, 375]] as const)
+      : ([
+          [375, 812],
+          [812, 375],
+        ] as const);
+
+  for (const [path, name] of [
+    ['/', 'home'],
+    ['/products', 'catalog'],
+    [categoryPath, 'category'],
+  ] as const) {
+    await page.goto(path);
+    await expect(
+      page.getByRole('main').getByRole('heading', { level: 1 }),
+    ).toBeVisible();
+    if (path === '/') {
+      await expect(
+        page
+          .getByRole('region', { name: homeCopy.categories })
+          .getByRole('link')
+          .first(),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('heading', { level: 2 })
+          .locator('.storefront-product-link')
+          .first(),
+      ).toBeVisible();
+    }
+    for (const [width, height] of viewports) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(
+        page
+          .getByRole('banner')
+          .getByRole('searchbox', { name: homeCopy.search }),
+      ).toBeInViewport();
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+      });
+    }
+  }
+});
 
 test('opens a catalog product from the homepage through its category', async ({
   page,
@@ -104,15 +226,7 @@ test('changes quantity one at a time and keeps the purchase controls aligned', a
   await expect(decrease).toBeDisabled();
   const viewports =
     testInfo.project.name === 'desktop'
-      ? ([
-          [320, 568],
-          [375, 812],
-          [430, 932],
-          [768, 1024],
-          [1024, 768],
-          [1280, 800],
-          [1440, 900],
-        ] as const)
+      ? referenceViewports
       : ([[375, 812]] as const);
 
   for (const [width, height] of viewports) {

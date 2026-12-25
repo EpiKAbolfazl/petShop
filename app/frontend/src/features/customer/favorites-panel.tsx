@@ -61,7 +61,7 @@ export function FavoritesPanel({ page }: { page: number }) {
             {query.data.data.map(({ productId, product }) => (
               <li key={productId} className="flex min-w-0 flex-col gap-2">
                 {product ? (
-                  <ProductCard product={product} />
+                  <ProductCard product={product} headingLevel={2} />
                 ) : (
                   <Card className="grid min-h-32 flex-1 place-content-center p-4 text-text-secondary">
                     {copy.unavailable}

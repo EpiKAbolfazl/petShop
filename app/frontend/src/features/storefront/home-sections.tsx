@@ -46,7 +46,7 @@ export function StorefrontHero() {
           <Image
             src={heroPets}
             alt={homeCopy.heroImage}
-            sizes="(min-width: 1440px) 735px, (min-width: 1024px) 55vw, 100vw"
+            sizes="(min-width: 1440px) 794px, (min-width: 768px) 56vw, min(38rem, calc(100vw - clamp(2rem, 6.25vw, 3rem)))"
             fetchPriority="high"
             loading="eager"
           />

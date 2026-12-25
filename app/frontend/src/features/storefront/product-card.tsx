@@ -45,7 +45,14 @@ export function ProductSummary({ product }: { product: CatalogProduct }) {
   );
 }
 
-export function ProductCard({ product }: { product: CatalogProduct }) {
+export function ProductCard({
+  product,
+  headingLevel = 3,
+}: {
+  product: CatalogProduct;
+  headingLevel?: 2 | 3;
+}) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const imageSrc = product.image
     ? catalogImage(product.image.storageKey)
     : null;
@@ -57,14 +64,14 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
       </div>
       <div className="storefront-product-content">
         <p className="storefront-product-meta">{product.category.name}</p>
-        <h3>
+        <Heading className="storefront-product-title">
           <Link
             className="storefront-product-link"
             href={productPath(product.slug)}
           >
             {product.title}
           </Link>
-        </h3>
+        </Heading>
         <ProductSummary product={product} />
         <ProductPreview name={product.title}>
           <div className="storefront-preview-image">
@@ -83,14 +90,16 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
 
 export function ProductGrid({
   products,
+  headingLevel = 3,
 }: {
   products: readonly CatalogProduct[];
+  headingLevel?: 2 | 3;
 }) {
   return (
     <ul className="storefront-product-grid">
       {products.map((product) => (
         <li key={product.id}>
-          <ProductCard product={product} />
+          <ProductCard product={product} headingLevel={headingLevel} />
         </li>
       ))}
     </ul>

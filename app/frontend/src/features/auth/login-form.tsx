@@ -4,12 +4,12 @@ import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ButtonLink } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
 import { authCopy } from '../../content/fa';
 import { authApi, sessionQueryKey } from './auth-api';
 import { AuthCard } from './auth-card';
 import {
   AuthForm,
+  AuthInput,
   AuthSubmit,
   PasswordInput,
   useAuthAction,
@@ -68,7 +68,7 @@ export function LoginForm({ returnTo }: { returnTo: ReturnPath | undefined }) {
         problem={action.problem}
         onSubmit={handleSubmit}
       >
-        <Input
+        <AuthInput
           label={authCopy.identifier}
           name="identifier"
           autoComplete="username"

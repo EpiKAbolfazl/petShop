@@ -3,7 +3,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCopy } from '../src/content/fa';
-import { CodeInput, PasswordInput } from '../src/features/auth/auth-fields';
+import {
+  AuthForm,
+  AuthInput,
+  CodeInput,
+  PasswordInput,
+} from '../src/features/auth/auth-fields';
 import {
   authProblem,
   formatCountdown,
@@ -16,6 +21,57 @@ import { ApiError } from '../src/lib/api/client';
 afterEach(cleanup);
 
 describe('authentication form fields', () => {
+  it('focuses a summary for multiple errors and links to the inline descriptions', () => {
+    const fields = {
+      identifier: authCopy.errors.identifier,
+      password: authCopy.errors.password,
+    };
+    const { rerender } = render(
+      <AuthForm isPending={false} problem={{ fields }}>
+        <AuthInput
+          name="identifier"
+          label={authCopy.identifier}
+          error={fields.identifier}
+        />
+        <PasswordInput
+          name="password"
+          label={authCopy.password}
+          error={fields.password}
+        />
+      </AuthForm>,
+    );
+    const summary = screen.getByRole('group', {
+      name: authCopy.errors.summary,
+    });
+    expect(document.activeElement).toBe(summary);
+    const password = screen.getByLabelText(new RegExp(`^${authCopy.password}`));
+    const passwordError = document.getElementById(
+      password.getAttribute('aria-describedby')!,
+    );
+    expect(passwordError?.textContent).toBe(fields.password);
+    fireEvent.click(
+      screen.getByRole('link', { name: new RegExp(fields.password) }),
+    );
+    expect(document.activeElement).toBe(password);
+
+    rerender(
+      <AuthForm
+        isPending={false}
+        problem={{ fields: { identifier: fields.identifier } }}
+      >
+        <AuthInput
+          name="identifier"
+          label={authCopy.identifier}
+          error={fields.identifier}
+        />
+      </AuthForm>,
+    );
+    expect(screen.queryByText(authCopy.errors.summary)).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByLabelText(authCopy.identifier),
+    );
+  });
+
   it('lets the user reveal and hide a password without submitting the form', () => {
     render(
       <form>

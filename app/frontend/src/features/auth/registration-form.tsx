@@ -2,12 +2,12 @@
 
 import { useState, type FormEvent } from 'react';
 import { ButtonLink } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
 import { authCopy } from '../../content/fa';
 import { authApi } from './auth-api';
 import { AuthCard } from './auth-card';
 import {
   AuthForm,
+  AuthInput,
   AuthSubmit,
   MobileInput,
   NewPasswordFields,
@@ -97,7 +97,7 @@ export function RegistrationForm({
       >
         <MobileInput error={action.problem?.fields?.mobile} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input
+          <AuthInput
             label={authCopy.username}
             name="username"
             dir="ltr"
@@ -106,7 +106,7 @@ export function RegistrationForm({
             spellCheck={false}
             error={action.problem?.fields?.username}
           />
-          <Input
+          <AuthInput
             label={authCopy.email}
             name="email"
             type="email"

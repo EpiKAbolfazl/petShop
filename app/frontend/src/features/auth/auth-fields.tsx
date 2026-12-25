@@ -1,7 +1,10 @@
 'use client';
 
 import {
+  createContext,
+  useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -13,6 +16,7 @@ import { authCopy } from '../../content/fa';
 import {
   authProblem,
   normalizeDigits,
+  type AuthField,
   type AuthProblem,
 } from './auth-form-data';
 
@@ -22,6 +26,16 @@ function subscribeToHydration() {
 
 const isClientReady = () => true;
 const isServerReady = () => false;
+const AuthFormId = createContext<string | undefined>(undefined);
+const fieldOrder = [
+  'identifier',
+  'mobile',
+  'username',
+  'email',
+  'code',
+  'password',
+  'passwordConfirmation',
+] satisfies AuthField[];
 
 export function useAuthAction() {
   const running = useRef(false);
@@ -56,6 +70,14 @@ export function AuthForm({
   isPending: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
+  const summaryId = `${formId}-errors`;
+  const fieldErrors = fieldOrder.flatMap((name) => {
+    const message = problem?.fields?.[name];
+    const label =
+      name === 'passwordConfirmation' ? authCopy.confirmation : authCopy[name];
+    return message ? [{ id: `${formId}-${name}`, label, message }] : [];
+  });
   const isReady = useSyncExternalStore(
     subscribeToHydration,
     isClientReady,
@@ -65,7 +87,9 @@ export function AuthForm({
   useEffect(() => {
     if (problem && !isPending) {
       form.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-auth-error]')
+        ?.querySelector<HTMLElement>(
+          '[data-auth-error-summary], [aria-invalid="true"], [data-auth-error]',
+        )
         ?.focus();
     }
   }, [isPending, problem]);
@@ -79,11 +103,42 @@ export function AuthForm({
       aria-busy={isPending}
       className="space-y-4"
     >
+      {fieldErrors.length > 1 && (
+        <div
+          data-auth-error-summary
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={summaryId}
+          className="space-y-1 rounded-lg border border-danger bg-surface-muted p-3 text-danger"
+        >
+          <h2 id={summaryId} className="font-bold">
+            {authCopy.errors.summary}
+          </h2>
+          <ul className="space-y-1 ps-4">
+            {fieldErrors.map(({ id, label, message }) => (
+              <li key={id} className="list-disc">
+                <a
+                  href={`#${id}`}
+                  className="underline underline-offset-2"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.currentTarget.ownerDocument
+                      .getElementById(id)
+                      ?.focus();
+                  }}
+                >
+                  <strong>{label}</strong> — {message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <fieldset
         disabled={!isReady || isPending}
         className="m-0 min-w-0 space-y-4 border-0 p-0"
       >
-        {children}
+        <AuthFormId.Provider value={formId}>{children}</AuthFormId.Provider>
       </fieldset>
       {problem?.message && (
         <p
@@ -97,6 +152,14 @@ export function AuthForm({
       )}
     </form>
   );
+}
+
+export function AuthInput({
+  name,
+  ...props
+}: Omit<ComponentProps<typeof Input>, 'id' | 'name'> & { name: AuthField }) {
+  const formId = useContext(AuthFormId);
+  return <Input {...props} name={name} id={formId && `${formId}-${name}`} />;
 }
 
 export function AuthSubmit({
@@ -121,7 +184,7 @@ export function MobileInput({
   defaultValue?: string;
 }) {
   return (
-    <Input
+    <AuthInput
       required
       name="mobile"
       type="tel"
@@ -140,11 +203,11 @@ export function MobileInput({
 export function PasswordInput({
   label,
   ...props
-}: Omit<ComponentProps<typeof Input>, 'type' | 'labelAction'>) {
+}: Omit<ComponentProps<typeof AuthInput>, 'type' | 'labelAction'>) {
   const [isVisible, setIsVisible] = useState(false);
 
   return (
-    <Input
+    <AuthInput
       {...props}
       required
       dir="ltr"
@@ -192,7 +255,7 @@ export function NewPasswordFields({
 
 export function CodeInput({ error }: { error?: string | undefined }) {
   return (
-    <Input
+    <AuthInput
       required
       name="code"
       label={authCopy.code}

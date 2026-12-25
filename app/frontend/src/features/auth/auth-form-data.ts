@@ -27,7 +27,7 @@ const fieldMessages = {
   code: authCopy.errors.code,
 };
 
-type AuthField = keyof typeof fieldMessages;
+export type AuthField = keyof typeof fieldMessages;
 
 export interface AuthProblem {
   fields?: Partial<Record<AuthField, string>>;
