@@ -8,6 +8,7 @@ import {
   homeCopy,
   orderCopy,
   productCopy,
+  uiCopy,
 } from '../app/frontend/src/content/fa.ts';
 
 const address = customerCopy.addresses;
@@ -112,6 +113,14 @@ test('adds products, recovers a checkout response and tracks or cancels the orde
   await page
     .getByRole('button', { name: cartCopy.clear, exact: true })
     .press('Enter');
+  const clearDialog = page.getByRole('dialog');
+  await clearDialog.getByRole('button', { name: uiCopy.cancel }).click();
+  const clearCart = page.getByRole('button', {
+    name: cartCopy.clear,
+    exact: true,
+  });
+  await expect(clearCart).toBeFocused();
+  await clearCart.press('Enter');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: cartCopy.clear })

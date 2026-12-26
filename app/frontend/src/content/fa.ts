@@ -152,6 +152,7 @@ export const customerCopy = {
 } as const;
 
 export const uiCopy = {
+  skipNavigation: 'رفتن به محتوای اصلی',
   close: 'بستن',
   cancel: 'انصراف',
   required: 'ضروری',
@@ -184,13 +185,13 @@ export const feedbackCopy = {
 } as const;
 
 export const homeCopy = {
-  skipNavigation: 'رفتن به محتوای اصلی',
   primaryNavigation: 'منوی اصلی',
   mobileNavigation: 'منوی فروشگاه',
   search: 'جست‌وجوی محصول',
   searchSubmit: 'جست‌وجو',
   cart: 'سبد خرید',
   cartCount: (count: string) => `سبد خرید، ${count} کالا`,
+  allProducts: 'همهٔ محصولات',
   cartEmpty: 'سبد خرید شما خالی است.',
   cartSignIn: 'برای خرید وارد حساب کاربری خود شوید.',
   home: 'خانه',
@@ -258,6 +259,7 @@ export const homeCopy = {
   preview: 'نمای سریع',
   previewLabel: (name: string) => `مشاهدهٔ ${name}`,
   quickPreview: 'نمای سریع محصول',
+  productDetails: 'مشاهدهٔ جزئیات محصول',
   searchResults: (query: string) => `نتیجهٔ جست‌وجو برای «${query}»`,
   emptyResults: 'محصولی با این مشخصات پیدا نشد.',
   resetSearch: 'نمایش همهٔ محصولات',
@@ -265,6 +267,10 @@ export const homeCopy = {
 
 export const catalogCopy = {
   filters: 'فیلتر محصولات',
+  advancedFilters: 'فیلترهای بیشتر',
+  activeFilters: (count: string) => `${count} فیلتر فعال`,
+  clearFilters: 'پاک کردن فیلترها',
+  resultCount: (count: string) => `${count} محصول`,
   category: 'دسته‌بندی',
   allCategories: 'همهٔ دسته‌بندی‌ها',
   availability: 'وضعیت موجودی',
@@ -543,6 +549,7 @@ export const cartCopy = {
 
 export const checkoutCopy = {
   title: 'ثبت سفارش',
+  summary: 'خلاصهٔ سفارش',
   address: 'نشانی تحویل',
   addresses: 'مدیریت نشانی‌ها',
   noAddress: 'برای ادامه، یک نشانی تحویل اضافه کنید.',

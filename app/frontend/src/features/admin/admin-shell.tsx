@@ -3,6 +3,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { DashboardNavigation } from '../../components/layout/dashboard-navigation';
+import { SkipLink } from '../../components/layout/skip-link';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { Card } from '../../components/ui/surfaces';
 import {
@@ -70,7 +72,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="page-container space-y-4 py-4 sm:space-y-6 sm:py-7">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <SkipLink target="admin-main" />
+      <header className="dashboard-header">
         <ButtonLink
           href={isAdmin && !session.error ? '/admin' : '/'}
           variant="secondary"
@@ -100,18 +103,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </p>
       )}
       {session.error ? (
-        <main>
+        <main id="admin-main" tabIndex={-1}>
           <CustomerError
             error={session.error}
             retry={() => void session.refetch()}
           />
         </main>
       ) : !user ? (
-        <main>
+        <main id="admin-main" tabIndex={-1}>
           <CustomerLoading />
         </main>
       ) : !isAdmin ? (
-        <main>
+        <main id="admin-main" tabIndex={-1}>
           <Card className="max-w-2xl space-y-3 p-5 sm:p-8">
             <h1 className="text-2xl font-extrabold">
               {feedbackCopy.forbidden.title}
@@ -121,36 +124,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </Card>
         </main>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <Card className="p-2">
-            <nav
-              aria-label={adminCopy.navigation}
-              className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:flex sm:flex-wrap lg:flex-col lg:gap-1"
-            >
-              {links.map(({ href, label }) => (
-                <ButtonLink
-                  key={href}
-                  href={href}
-                  variant={
-                    pathname === href ||
-                    (href !== '/admin' && pathname.startsWith(href + '/'))
-                      ? 'primary'
-                      : 'quiet'
-                  }
-                  aria-current={
-                    pathname === href ||
-                    (href !== '/admin' && pathname.startsWith(href + '/'))
-                      ? 'page'
-                      : undefined
-                  }
-                  className="min-w-0 px-2 text-sm sm:px-4 sm:text-base lg:justify-start"
-                >
-                  {label}
-                </ButtonLink>
-              ))}
-            </nav>
-          </Card>
-          <main className="min-w-0">
+        <div className="dashboard-layout">
+          <DashboardNavigation
+            label={adminCopy.navigation}
+            links={links}
+            pathname={pathname}
+          />
+          <main id="admin-main" tabIndex={-1} className="min-w-0">
             <AdminContext.Provider value={user.id} key={user.id}>
               {children}
             </AdminContext.Provider>

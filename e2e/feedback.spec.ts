@@ -12,6 +12,13 @@ import {
 
 import { openTestPool } from './test-database.ts';
 
+async function openAdminSection(page: Page, name: string) {
+  const nav = page.getByRole('navigation', { name: adminCopy.navigation });
+  const toggle = nav.getByRole('button');
+  if (await toggle.isVisible()) await toggle.click();
+  await nav.getByRole('link', { name, exact: true }).click();
+}
+
 async function checkFeedbackLayout(
   page: Page,
   testInfo: TestInfo,
@@ -309,15 +316,12 @@ test('administrator approves, hides, and rejects comments from the review queue'
     await expect(emptyResult).toBeVisible();
     expect(overviewRequests).toBe(0);
 
-    await page.getByRole('link', { name: adminCopy.overview }).click();
+    await openAdminSection(page, adminCopy.overview);
     await expect(page.getByRole('main').getByRole('alert')).toHaveText(
       feedbackCopy.error.description,
     );
     expect(overviewRequests).toBeGreaterThan(0);
-    await page
-      .getByRole('navigation', { name: adminCopy.navigation })
-      .getByRole('link', { name: adminCopy.comments })
-      .click();
+    await openAdminSection(page, adminCopy.comments);
     await expect(page).toHaveURL('/admin/comments');
 
     await productFilter.fill(`No result for ${productId}`);
@@ -400,7 +404,7 @@ test('administrator approves, hides, and rejects comments from the review queue'
     await expect(storefront.getByText(publishedContent)).toHaveCount(0);
     await storefront.close();
 
-    await page.getByRole('link', { name: adminCopy.overview }).click();
+    await openAdminSection(page, adminCopy.overview);
     await expect(
       page.getByRole('heading', { name: adminCopy.overview }),
     ).toBeVisible();

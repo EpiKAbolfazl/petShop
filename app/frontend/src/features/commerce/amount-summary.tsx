@@ -35,7 +35,7 @@ function Amount({
 }) {
   return (
     <div
-      className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 ${isTotal ? 'border-t border-border pt-2 font-extrabold' : ''}`}
+      className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 ${isTotal ? 'rounded-xl bg-surface-muted px-3 py-2 text-lg font-extrabold' : ''}`}
     >
       <dt>{label}</dt>
       <dd>

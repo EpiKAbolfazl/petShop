@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { Dialog } from '../../components/ui/modal';
 import { Card } from '../../components/ui/surfaces';
-import { cartCopy, feedbackCopy, homeCopy } from '../../content/fa';
+import { cartCopy, feedbackCopy, homeCopy, uiCopy } from '../../content/fa';
 import { CustomerLoading } from '../customer/dashboard-feedback';
 import { productPath } from '../storefront/catalog-paths';
 import { ProductQuantity } from '../storefront/product-quantity';
@@ -39,7 +39,7 @@ function CustomerCart({ userId }: { userId: string }) {
   const api = commerceApi(client, userId);
   const cart = useCart(userId);
   const [isConfirming, setIsConfirming] = useState(false);
-  const emptyStatus = useRef<HTMLParagraphElement>(null);
+  const cartStatus = useRef<HTMLParagraphElement>(null);
   const change = useMutation({
     mutationFn: (action: CartChange) => {
       switch (action.kind) {
@@ -58,10 +58,11 @@ function CustomerCart({ userId }: { userId: string }) {
     onError: () => client.invalidateQueries({ queryKey: cartKey(userId) }),
   });
 
-  const didClearCart = change.isSuccess && change.variables.kind === 'clear';
+  const didRemoveItems =
+    change.isSuccess && change.variables.kind !== 'quantity';
   useEffect(() => {
-    if (didClearCart) emptyStatus.current?.focus();
-  }, [didClearCart]);
+    if (didRemoveItems) cartStatus.current?.focus();
+  }, [didRemoveItems]);
 
   if (cart.isPending) return <CustomerLoading />;
   if (!cart.data)
@@ -71,7 +72,7 @@ function CustomerCart({ userId }: { userId: string }) {
   if (cart.data.items.length === 0) {
     return (
       <Card className="space-y-3 p-5">
-        <p ref={emptyStatus} role="status" tabIndex={-1}>
+        <p ref={cartStatus} role="status" tabIndex={-1}>
           {homeCopy.cartEmpty}
         </p>
         <ButtonLink href="/products">{cartCopy.continueShopping}</ButtonLink>
@@ -105,8 +106,8 @@ function CustomerCart({ userId }: { userId: string }) {
             />
           ))}
         </ul>
-        <Card className="space-y-3 p-4 sm:p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 font-bold">
+        <Card className="space-y-4 bg-page-background p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-lg font-extrabold">
             <h2>{cartCopy.subtotal}</h2>
             <bdi>{toman(subtotalToman)}</bdi>
           </div>
@@ -126,6 +127,7 @@ function CustomerCart({ userId }: { userId: string }) {
             </ButtonLink>
             <Button
               variant="quiet"
+              className="enabled:text-danger"
               disabled={change.isPending}
               onClick={() => {
                 change.reset();
@@ -137,7 +139,12 @@ function CustomerCart({ userId }: { userId: string }) {
           </div>
           {change.isPending && <p role="status">{feedbackCopy.loading}</p>}
           {change.isSuccess && (
-            <p role="status" className="text-success">
+            <p
+              ref={cartStatus}
+              role="status"
+              tabIndex={-1}
+              className="text-success"
+            >
               {cartCopy.changed}
             </p>
           )}
@@ -154,15 +161,24 @@ function CustomerCart({ userId }: { userId: string }) {
       </div>
       <Dialog
         isOpen={isConfirming}
+        isCloseDisabled={change.isPending}
         onClose={() => setIsConfirming(false)}
         title={cartCopy.clear}
         description={cartCopy.clearConfirm}
       >
         <Button
           disabled={change.isPending}
+          className="me-2"
           onClick={() => change.mutate({ kind: 'clear' })}
         >
           {change.isPending ? feedbackCopy.loading : cartCopy.clear}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={change.isPending}
+          onClick={() => setIsConfirming(false)}
+        >
+          {uiCopy.cancel}
         </Button>
         {change.error && <CommerceError error={change.error} />}
       </Dialog>
@@ -218,6 +234,7 @@ function CartLine({
           <Button
             variant="quiet"
             aria-label={cartCopy.removeItem(item.title)}
+            className="enabled:text-danger"
             disabled={isBusy}
             onClick={onRemove}
           >

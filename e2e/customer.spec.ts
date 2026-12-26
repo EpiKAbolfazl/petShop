@@ -133,6 +133,20 @@ test('updates the profile, manages delivery addresses and saves favorites', asyn
   ).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: customerCopy.navigation });
+  const toggle = nav.getByRole('button');
+  if (await toggle.isVisible()) {
+    await expect(toggle).toContainText(addressCopy.title);
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(
+      nav.getByRole('link', { name: customerCopy.profile.title }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+  }
   await nav.getByRole('link', { name: customerCopy.profile.title }).click();
   await expect(page).toHaveURL('/account');
   await expect(
@@ -151,6 +165,7 @@ test('updates the profile, manages delivery addresses and saves favorites', asyn
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      if (await toggle.isVisible()) await toggle.click();
       await expect(
         nav.getByRole('link', { name: customerCopy.profile.title }),
       ).toHaveAttribute('aria-current', 'page');
@@ -163,6 +178,7 @@ test('updates the profile, manages delivery addresses and saves favorites', asyn
           fullPage: true,
         });
       }
+      if (await toggle.isVisible()) await toggle.click();
     }
   }
 
@@ -191,6 +207,11 @@ test('updates the profile, manages delivery addresses and saves favorites', asyn
   await favoriteToggle.click();
   await expect(favoriteToggle).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/account/favorites');
+  await expect(nav).toBeVisible();
+  if (await toggle.isVisible()) {
+    await expect(toggle).toContainText(favoriteCopy.title);
+    await toggle.click();
+  }
   await expect(
     nav.getByRole('link', { name: favoriteCopy.title }),
   ).toHaveAttribute('aria-current', 'page');

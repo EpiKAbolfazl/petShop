@@ -9,7 +9,10 @@ import { Pagination } from '../../components/ui/pagination';
 import { catalogCopy, homeCopy } from '../../content/fa';
 import { toCatalogSearchParams } from './catalog-api';
 import { CatalogFilters } from './catalog-filters';
+import { hasCatalogFilters } from './catalog-search';
 import { ProductGrid } from './product-card';
+
+const numberFormat = new Intl.NumberFormat('fa-IR');
 
 export function CatalogListing({
   result,
@@ -33,6 +36,8 @@ export function CatalogListing({
     pagination.page > pagination.totalPages
       ? pagination.totalPages
       : null;
+  const canClearFilters =
+    hasCatalogFilters(filters) || filters.category !== undefined;
 
   function getPageHref(page: number) {
     const params = toCatalogSearchParams({
@@ -44,13 +49,35 @@ export function CatalogListing({
 
   return (
     <>
-      <CatalogFilters filters={filters} categories={categories} action={path} />
-      <section aria-label={title}>
+      {!isOffersPage && (
+        <CatalogFilters
+          filters={filters}
+          categories={categories}
+          action={path}
+          hasInvalidFilters={!result}
+        />
+      )}
+      <section aria-label={title} className="storefront-catalog-results">
         {filters.q && <h2>{homeCopy.searchResults(filters.q)}</h2>}
+        {pagination && !lastPage && (
+          <div className="storefront-catalog-result-bar">
+            <p>
+              {catalogCopy.resultCount(
+                numberFormat.format(pagination.totalItems),
+              )}
+            </p>
+            {canClearFilters && !!result?.data.length && (
+              <ButtonLink href={path} variant="quiet">
+                {catalogCopy.clearFilters}
+              </ButtonLink>
+            )}
+          </div>
+        )}
         {result?.data.length ? (
           <ProductGrid
             products={result.data}
             headingLevel={filters.q ? 3 : 2}
+            shouldPrioritizeImage
           />
         ) : (
           <div className="ui-card storefront-catalog-empty">
@@ -61,7 +88,10 @@ export function CatalogListing({
                   ? homeCopy.emptyResults
                   : catalogCopy.invalidFilters}
             </p>
-            <ButtonLink href={lastPage ? getPageHref(lastPage) : path}>
+            <ButtonLink
+              href={lastPage ? getPageHref(lastPage) : path}
+              variant="secondary"
+            >
               {lastPage ? catalogCopy.lastPage : homeCopy.resetSearch}
             </ButtonLink>
           </div>

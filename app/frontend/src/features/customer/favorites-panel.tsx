@@ -57,7 +57,7 @@ export function FavoritesPanel({ page }: { page: number }) {
               </ButtonLink>
             </Card>
           )}
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="storefront-product-grid">
             {query.data.data.map(({ productId, product }) => (
               <li key={productId} className="flex min-w-0 flex-col gap-2">
                 {product ? (

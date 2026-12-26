@@ -88,12 +88,17 @@ export function LoginForm({ returnTo }: { returnTo: ReturnPath | undefined }) {
           {authCopy.login.submit}
         </AuthSubmit>
       </AuthForm>
-      <div className="flex flex-wrap gap-1 border-t border-border-muted pt-3">
-        <ButtonLink variant="quiet" href={authHref('/register', returnTo)}>
+      <div className="flex flex-wrap items-center gap-2 border-t border-border-muted pt-3">
+        <ButtonLink
+          variant="secondary"
+          href={authHref('/register', returnTo)}
+          className="grow text-sm sm:grow-0"
+        >
           {authCopy.register.title}
         </ButtonLink>
         <ButtonLink
           variant="quiet"
+          className="grow text-sm underline underline-offset-4 sm:grow-0"
           href={authHref('/forgot-password', returnTo)}
         >
           {authCopy.forgotPassword}

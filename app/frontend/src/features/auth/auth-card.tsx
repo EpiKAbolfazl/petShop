@@ -8,7 +8,7 @@ import { StorefrontIcon } from '../storefront/storefront-icon';
 export function AuthPageLayout({ children }: { children: ReactNode }) {
   return (
     <SectionLayout>
-      <main className="grid min-h-svh content-center justify-items-center gap-5 py-5 sm:gap-7 sm:py-10">
+      <main className="grid min-h-svh content-start justify-items-center gap-5 py-6 sm:content-center sm:gap-7 sm:py-10">
         <Link
           href="/"
           aria-label={storefrontCopy.home}
@@ -34,8 +34,10 @@ export function AuthCard({
 }) {
   return (
     <Card className="w-full max-w-lg space-y-5 border-t-4 border-t-brand-primary p-4 sm:space-y-6 sm:p-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-extrabold">{title}</h1>
+      <header className="space-y-2">
+        <h1 className="text-2xl leading-tight font-extrabold sm:text-3xl">
+          {title}
+        </h1>
         {description && <p className="text-text-secondary">{description}</p>}
       </header>
       {children}

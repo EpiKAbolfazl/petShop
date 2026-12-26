@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { StorefrontIcon } from '../../features/storefront/storefront-icon';
 import { Card } from '../ui/surfaces';
 
 export function StatusPage({
@@ -19,7 +20,7 @@ export function StatusPage({
           aria-hidden="true"
           className="mx-auto grid size-14 place-items-center rounded-full bg-brand-secondary text-2xl"
         >
-          🐾
+          <StorefrontIcon name="paw" className="size-7" />
         </div>
         <h1 className="text-2xl font-extrabold">{title}</h1>
         <p className="text-text-secondary">{description}</p>

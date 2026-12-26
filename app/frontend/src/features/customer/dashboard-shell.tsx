@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { Button, ButtonLink } from '../../components/ui/button';
-import { Card } from '../../components/ui/surfaces';
+import { DashboardNavigation } from '../../components/layout/dashboard-navigation';
+import { SkipLink } from '../../components/layout/skip-link';
+import { Button } from '../../components/ui/button';
 import {
   authCopy,
   customerCopy,
@@ -84,7 +85,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="page-container space-y-4 py-4 sm:space-y-7 sm:py-7">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <SkipLink target="account-main" />
+      <header className="dashboard-header">
         <Link
           href="/"
           aria-label={storefrontCopy.home}
@@ -110,33 +112,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           {logout.problem.message}
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="dashboard-layout">
         {!session.error && user && !isAdmin && (
-          <Card className="p-2 lg:p-3">
-            <nav
-              aria-label={customerCopy.navigation}
-              className="grid grid-cols-2 gap-1 sm:grid-cols-5 lg:grid-cols-1"
-            >
-              {links.map(({ href, label }) => {
-                const isActive =
-                  pathname === href ||
-                  (href !== '/account' && pathname.startsWith(href + '/'));
-                return (
-                  <ButtonLink
-                    key={href}
-                    href={href}
-                    aria-current={isActive ? 'page' : undefined}
-                    variant={isActive ? 'primary' : 'quiet'}
-                    className="min-w-0 px-1 text-center text-sm lg:justify-start lg:px-3"
-                  >
-                    {label}
-                  </ButtonLink>
-                );
-              })}
-            </nav>
-          </Card>
+          <DashboardNavigation
+            label={customerCopy.navigation}
+            links={links}
+            pathname={pathname}
+          />
         )}
-        <main className="min-w-0">
+        <main id="account-main" tabIndex={-1} className="min-w-0">
           {session.error ? (
             <CustomerError
               error={session.error}

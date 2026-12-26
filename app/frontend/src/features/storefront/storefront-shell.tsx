@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { homeCopy, storefrontCopy } from '../../content/fa';
+import { SkipLink } from '../../components/layout/skip-link';
 import { CartAccess, MobileNavigation } from './header-controls';
 import { StorefrontIcon } from './storefront-icon';
 import { StorefrontNavigation } from './storefront-navigation';
@@ -16,9 +17,7 @@ function StorefrontBrand() {
 export function StorefrontHeader() {
   return (
     <header className="storefront-header">
-      <a href="#storefront-main" className="storefront-skip-link">
-        {homeCopy.skipNavigation}
-      </a>
+      <SkipLink target="storefront-main" />
       <div className="page-container storefront-header-bar">
         <MobileNavigation />
         <StorefrontBrand />
@@ -33,7 +32,8 @@ export function StorefrontHeader() {
             name="q"
             aria-label={homeCopy.search}
             placeholder={homeCopy.search}
-            autoComplete="off"
+            dir="auto"
+            minLength={2}
             maxLength={100}
           />
           <button type="submit" aria-label={homeCopy.searchSubmit}>
@@ -64,6 +64,7 @@ const footerGroups = [
   {
     title: homeCopy.categoryLinks,
     links: [
+      { href: '/products', label: homeCopy.allProducts },
       { href: '/#food', label: homeCopy.food },
       { href: '/#accessories', label: homeCopy.accessories },
       { href: '/#apparel', label: homeCopy.apparel },

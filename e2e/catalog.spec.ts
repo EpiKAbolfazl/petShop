@@ -42,7 +42,7 @@ test('supports keyboard navigation through the mobile menu and homepage FAQ', as
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
 
-  const skip = page.getByRole('link', { name: homeCopy.skipNavigation });
+  const skip = page.getByRole('link', { name: uiCopy.skipNavigation });
   const menu = page.getByRole('button', { name: homeCopy.mobileNavigation });
   await page.keyboard.press('Tab');
   await expect(skip).toBeFocused();
@@ -127,12 +127,25 @@ test('keeps the home and catalog usable across the reference viewports', async (
           .locator('.storefront-product-link')
           .first(),
       ).toBeVisible();
+      const priorityImage = page.locator(
+        '.storefront-product-image img[fetchpriority="high"]',
+      );
+      await expect(priorityImage).toHaveCount(1);
+      await expect(priorityImage).toHaveAttribute('loading', 'eager');
     }
     for (const [width, height] of viewports) {
       await page.setViewportSize({ width, height });
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBeLessThanOrEqual(width);
+      const card = page
+        .locator(path === '/' ? '.storefront-category' : '.storefront-product')
+        .first();
+      await expect
+        .poll(() =>
+          card.evaluate((element) => element.getBoundingClientRect().width),
+        )
+        .toBeLessThanOrEqual(path === '/' ? 200 : 240);
       await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       await expect(
@@ -140,6 +153,21 @@ test('keeps the home and catalog usable across the reference viewports', async (
           .getByRole('banner')
           .getByRole('searchbox', { name: homeCopy.search }),
       ).toBeInViewport();
+      if (width === 1024) {
+        const links = page
+          .getByRole('navigation', { name: homeCopy.primaryNavigation })
+          .getByRole('link');
+        const rows = await links.evaluateAll((elements) =>
+          elements.map((element) => {
+            const { top, bottom } = element.getBoundingClientRect();
+            return { top, bottom };
+          }),
+        );
+        expect(
+          Math.max(...rows.map(({ bottom }) => bottom)) -
+            Math.min(...rows.map(({ top }) => top)),
+        ).toBeLessThanOrEqual(45);
+      }
       await page.screenshot({
         path: testInfo.outputPath(`${name}-${width}.png`),
       });
@@ -162,7 +190,19 @@ test('opens a catalog product from the homepage through its category', async ({
     .locator(`a[href="${categoryPath}"]`)
     .click();
   await expect(page).toHaveURL(categoryPath);
-  await page.getByRole('main').locator(`a[href="${productPath}"]`).click();
+  const product = page.getByRole('main').locator(`a[href="${productPath}"]`);
+  const title = await product.innerText();
+  const preview = page.getByRole('button', {
+    name: homeCopy.previewLabel(title),
+  });
+  await preview.click();
+  const dialog = page.getByRole('dialog', { name: title });
+  await expect(
+    dialog.getByRole('link', { name: homeCopy.productDetails }),
+  ).toHaveAttribute('href', productPath);
+  await page.keyboard.press('Escape');
+  await expect(preview).toBeFocused();
+  await product.click();
   await expect(page).toHaveURL(productPath);
 
   await expect(
@@ -275,7 +315,12 @@ test('keeps search and filters in the URL and recovers from no results', async (
 
   await expect(page).toHaveURL(/\/products\?q=adult-cat-dry-food/);
   const filters = page.getByRole('form', { name: catalogCopy.filters });
-  await filters.getByLabel(catalogCopy.availability).selectOption('in-stock');
+  const disclosure = filters.locator('summary');
+  const availability = filters.getByLabel(catalogCopy.availability);
+  await expect(availability).toBeHidden();
+  await disclosure.press('Enter');
+  await expect(availability).toBeVisible();
+  await availability.selectOption('in-stock');
   await filters.getByLabel(catalogCopy.sort).selectOption('price-desc');
   await filters.getByRole('button', { name: catalogCopy.applyFilters }).click();
 
@@ -287,9 +332,10 @@ test('keeps search and filters in the URL and recovers from no results', async (
     page.getByRole('main').locator(`a[href="${productPath}"]`),
   ).toHaveCount(1);
 
-  await filters
-    .getByLabel(catalogCopy.availability)
-    .selectOption('out-of-stock');
+  await expect(disclosure).toContainText(catalogCopy.activeFilters('۱'));
+  await disclosure.click();
+  await expect(availability).toHaveValue('in-stock');
+  await availability.selectOption('out-of-stock');
   await filters.getByRole('button', { name: catalogCopy.applyFilters }).click();
   await expect(page.getByText(homeCopy.emptyResults)).toBeVisible();
   await page.getByRole('link', { name: homeCopy.resetSearch }).click();

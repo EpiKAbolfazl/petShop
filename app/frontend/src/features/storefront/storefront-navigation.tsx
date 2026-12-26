@@ -6,6 +6,7 @@ import { homeCopy } from '../../content/fa';
 
 const mainLinks = [
   { href: '/', label: homeCopy.home },
+  { href: '/products', label: homeCopy.allProducts },
   { href: '/#food', label: homeCopy.food },
   { href: '/#accessories', label: homeCopy.accessories },
   { href: '/products?category=care', label: homeCopy.care },

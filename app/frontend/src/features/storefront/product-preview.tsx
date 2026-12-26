@@ -1,15 +1,17 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Button } from '../../components/ui/button';
+import { Button, ButtonLink } from '../../components/ui/button';
 import { Dialog } from '../../components/ui/modal';
 import { homeCopy } from '../../content/fa';
 
 export function ProductPreview({
   name,
+  href,
   children,
 }: {
   name: string;
+  href: string;
   children: ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -33,6 +35,9 @@ export function ProductPreview({
           onClose={() => setIsOpen(false)}
         >
           {children}
+          <ButtonLink href={href} className="storefront-preview-action">
+            {homeCopy.productDetails}
+          </ButtonLink>
         </Dialog>
       )}
     </>

@@ -113,7 +113,7 @@ export function CategorySection({
                       src={image}
                       alt=""
                       fill
-                      sizes="(min-width: 1320px) 228px, (min-width: 768px) 18vw, (min-width: 448px) 155px, 35vw"
+                      sizes="(min-width: 768px) 200px, min(46vw, 200px)"
                     />
                   )}
                   <span>{category.name}</span>

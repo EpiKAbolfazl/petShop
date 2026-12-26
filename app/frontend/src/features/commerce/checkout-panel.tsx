@@ -229,12 +229,12 @@ function CustomerCheckout({ userId }: { userId: string }) {
               {addresses.map((item) => (
                 <label
                   key={item.id}
-                  className="flex min-h-11 cursor-pointer gap-3 rounded-xl border border-border p-3 has-checked:border-brand-primary"
+                  className="flex min-h-11 gap-3 rounded-xl border border-border p-3 has-checked:border-warning has-checked:bg-surface-muted has-[:enabled]:cursor-pointer"
                 >
                   <input
                     type="radio"
                     name="delivery-address"
-                    className="mt-1 size-4 shrink-0 self-start accent-brand-primary"
+                    className="mt-1 size-4 shrink-0 self-start accent-warning"
                     checked={address?.id === item.id}
                     onChange={() => {
                       setSelected(item);
@@ -286,7 +286,11 @@ function CustomerCheckout({ userId }: { userId: string }) {
           )}
           <Button
             ref={addAddressButton}
-            variant="secondary"
+            variant={
+              addressQuery.isSuccess && !addresses.length
+                ? 'primary'
+                : 'secondary'
+            }
             disabled={isEditingBlocked}
             onClick={() => {
               addAddress.reset();
@@ -315,8 +319,9 @@ function CustomerCheckout({ userId }: { userId: string }) {
           />
         )}
       </section>
-      <Card className="space-y-3 p-4 sm:p-5">
-        <ul className="divide-y divide-border">
+      <Card className="space-y-4 bg-page-background p-4 sm:p-5">
+        <h2 className="text-xl font-bold">{checkoutCopy.summary}</h2>
+        <ul className="divide-y divide-border-muted border-y border-border-muted">
           {cart.data.items.map((item) => (
             <li
               className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 text-sm wrap-anywhere"

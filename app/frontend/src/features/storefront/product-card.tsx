@@ -14,7 +14,7 @@ const ratingFormat = new Intl.NumberFormat('fa-IR', {
   maximumFractionDigits: 1,
 });
 const cardSizes =
-  '(min-width: 1320px) 222px, (min-width: 1280px) 18vw, (min-width: 1024px) 24vw, (min-width: 768px) 36vw, (min-width: 448px) 151px, (min-width: 375px) 35vw, 72vw';
+  '(min-width: 768px) 240px, (min-width: 375px) min(46vw, 240px), 240px';
 
 export function ProductSummary({ product }: { product: CatalogProduct }) {
   const rating =
@@ -35,10 +35,12 @@ export function ProductSummary({ product }: { product: CatalogProduct }) {
         <p className="storefront-product-meta">{catalogCopy.noRating}</p>
       )}
       <p className="storefront-price">
-        {moneyFormat.format(BigInt(product.priceToman))}{' '}
+        <bdi>{moneyFormat.format(BigInt(product.priceToman))}</bdi>{' '}
         <span>{homeCopy.toman}</span>
       </p>
-      <p className="storefront-product-meta">
+      <p
+        className={`storefront-stock${product.isInStock ? ' storefront-stock--available' : ''}`}
+      >
         {product.isInStock ? catalogCopy.inStock : catalogCopy.outOfStock}
       </p>
     </>
@@ -48,9 +50,11 @@ export function ProductSummary({ product }: { product: CatalogProduct }) {
 export function ProductCard({
   product,
   headingLevel = 3,
+  isImageEager = false,
 }: {
   product: CatalogProduct;
   headingLevel?: 2 | 3;
+  isImageEager?: boolean;
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const imageSrc = product.image
@@ -60,7 +64,12 @@ export function ProductCard({
   return (
     <Card className="storefront-product">
       <div className="storefront-product-image">
-        <ProductImage src={imageSrc} alt="" sizes={cardSizes} />
+        <ProductImage
+          src={imageSrc}
+          alt=""
+          sizes={cardSizes}
+          isEager={isImageEager}
+        />
       </div>
       <div className="storefront-product-content">
         <p className="storefront-product-meta">{product.category.name}</p>
@@ -73,7 +82,7 @@ export function ProductCard({
           </Link>
         </Heading>
         <ProductSummary product={product} />
-        <ProductPreview name={product.title}>
+        <ProductPreview name={product.title} href={productPath(product.slug)}>
           <div className="storefront-preview-image">
             <ProductImage
               src={imageSrc}
@@ -91,15 +100,28 @@ export function ProductCard({
 export function ProductGrid({
   products,
   headingLevel = 3,
+  shouldPrioritizeImage = false,
 }: {
   products: readonly CatalogProduct[];
   headingLevel?: 2 | 3;
+  shouldPrioritizeImage?: boolean;
 }) {
+  const priorityIndex = shouldPrioritizeImage
+    ? products.findIndex(
+        ({ image }, index) =>
+          index < 4 && image && catalogImage(image.storageKey),
+      )
+    : -1;
+
   return (
     <ul className="storefront-product-grid">
-      {products.map((product) => (
+      {products.map((product, index) => (
         <li key={product.id}>
-          <ProductCard product={product} headingLevel={headingLevel} />
+          <ProductCard
+            product={product}
+            headingLevel={headingLevel}
+            isImageEager={index === priorityIndex}
+          />
         </li>
       ))}
     </ul>

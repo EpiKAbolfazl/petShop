@@ -7,6 +7,9 @@ import { useId, type ComponentProps } from 'react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { catalogCopy, homeCopy } from '../../content/fa';
+import { StorefrontIcon } from './storefront-icon';
+
+const numberFormat = new Intl.NumberFormat('fa-IR');
 
 export const catalogSortOptions = {
   newest: catalogCopy.newest,
@@ -56,10 +59,12 @@ export function CatalogFilters({
   filters,
   categories,
   action,
+  hasInvalidFilters,
 }: {
   filters: CatalogProductQuery;
   categories: CatalogCategory[] | undefined;
   action: string;
+  hasInvalidFilters: boolean;
 }) {
   const options = categoryOptions(categories ?? []);
   const selectedCategory = options.find(
@@ -68,6 +73,13 @@ export function CatalogFilters({
   const rating = Number.isFinite(filters.minRating)
     ? filters.minRating
     : undefined;
+  const activeCount = [
+    filters.category,
+    filters.availability,
+    filters.minPrice,
+    filters.maxPrice,
+    filters.minRating,
+  ].filter((value) => value !== undefined).length;
 
   return (
     <form
@@ -77,76 +89,97 @@ export function CatalogFilters({
       aria-label={catalogCopy.filters}
     >
       {filters.featured && <input type="hidden" name="featured" value="1" />}
-      <Input
-        label={homeCopy.search}
-        type="search"
-        name="q"
-        defaultValue={filters.q}
-        maxLength={100}
-        minLength={2}
-      />
-      {categories && (
+      <div className="storefront-catalog-fields">
+        <Input
+          label={homeCopy.search}
+          type="search"
+          name="q"
+          dir="auto"
+          defaultValue={filters.q}
+          maxLength={100}
+          minLength={2}
+        />
         <FilterSelect
-          label={catalogCopy.category}
-          name="category"
-          defaultValue={selectedCategory?.slug ?? filters.category ?? ''}
+          label={catalogCopy.sort}
+          name="sort"
+          defaultValue={filters.sort ?? 'newest'}
         >
-          <option value="">{catalogCopy.allCategories}</option>
-          {!selectedCategory && filters.category && (
-            <option value={filters.category}>{filters.category}</option>
-          )}
-          {options.map(({ slug, label }) => (
-            <option key={slug} value={slug}>
+          {Object.entries(catalogSortOptions).map(([value, label]) => (
+            <option key={value} value={value}>
               {label}
             </option>
           ))}
         </FilterSelect>
-      )}
-      <FilterSelect
-        label={catalogCopy.availability}
-        name="availability"
-        defaultValue={filters.availability ?? ''}
+      </div>
+      <details
+        className="storefront-catalog-disclosure"
+        open={hasInvalidFilters}
       >
-        <option value="">{catalogCopy.allAvailability}</option>
-        <option value="in-stock">{catalogCopy.inStock}</option>
-        <option value="out-of-stock">{catalogCopy.outOfStock}</option>
-      </FilterSelect>
-      <Input
-        label={catalogCopy.minPrice}
-        inputMode="numeric"
-        name="minPrice"
-        defaultValue={filters.minPrice}
-        maxLength={19}
-      />
-      <Input
-        label={catalogCopy.maxPrice}
-        inputMode="numeric"
-        name="maxPrice"
-        defaultValue={filters.maxPrice}
-        maxLength={19}
-      />
-      <Input
-        label={catalogCopy.minRating}
-        type="number"
-        inputMode="decimal"
-        name="minRating"
-        defaultValue={rating}
-        min={1}
-        max={5}
-        step={0.1}
-      />
-      <FilterSelect
-        label={catalogCopy.sort}
-        name="sort"
-        defaultValue={filters.sort ?? 'newest'}
-      >
-        {Object.entries(catalogSortOptions).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </FilterSelect>
-      <Button type="submit">{catalogCopy.applyFilters}</Button>
+        <summary>
+          <StorefrontIcon name="filter" />
+          {catalogCopy.advancedFilters}
+          {activeCount > 0 && (
+            <span className="ui-badge">
+              {catalogCopy.activeFilters(numberFormat.format(activeCount))}
+            </span>
+          )}
+          <StorefrontIcon name="down" />
+        </summary>
+        <div className="storefront-catalog-advanced-fields">
+          {categories && (
+            <FilterSelect
+              label={catalogCopy.category}
+              name="category"
+              defaultValue={selectedCategory?.slug ?? filters.category ?? ''}
+            >
+              <option value="">{catalogCopy.allCategories}</option>
+              {!selectedCategory && filters.category && (
+                <option value={filters.category}>{filters.category}</option>
+              )}
+              {options.map(({ slug, label }) => (
+                <option key={slug} value={slug}>
+                  {label}
+                </option>
+              ))}
+            </FilterSelect>
+          )}
+          <FilterSelect
+            label={catalogCopy.availability}
+            name="availability"
+            defaultValue={filters.availability ?? ''}
+          >
+            <option value="">{catalogCopy.allAvailability}</option>
+            <option value="in-stock">{catalogCopy.inStock}</option>
+            <option value="out-of-stock">{catalogCopy.outOfStock}</option>
+          </FilterSelect>
+          <Input
+            label={catalogCopy.minPrice}
+            inputMode="numeric"
+            name="minPrice"
+            dir="ltr"
+            defaultValue={filters.minPrice}
+            maxLength={19}
+          />
+          <Input
+            label={catalogCopy.maxPrice}
+            inputMode="numeric"
+            name="maxPrice"
+            dir="ltr"
+            defaultValue={filters.maxPrice}
+            maxLength={19}
+          />
+          <Input
+            label={catalogCopy.minRating}
+            inputMode="decimal"
+            name="minRating"
+            dir="ltr"
+            defaultValue={rating}
+          />
+        </div>
+      </details>
+      <Button className="storefront-catalog-apply" type="submit">
+        {catalogCopy.applyFilters}
+      </Button>
     </form>
   );
 }
